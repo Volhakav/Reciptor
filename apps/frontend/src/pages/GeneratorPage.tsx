@@ -9,6 +9,7 @@ import {
   Minus,
   Plus,
   RefreshCw,
+  ShoppingCart,
   Sparkles,
   Utensils,
   X,
@@ -54,6 +55,9 @@ export const GeneratorPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+  const [shoppingOpen, setShoppingOpen] = useState(false);
+  const [buyChecked, setBuyChecked] = useState<Set<number>>(new Set());
+  const [copiedBuy, setCopiedBuy] = useState(false);
 
   const handleAddIngredient = (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,6 +124,41 @@ export const GeneratorPage: React.FC = () => {
       const b = normalizeIng(ing.name);
       return a === b || a.includes(b) || b.includes(a);
     });
+  };
+
+  const openShopping = () => {
+    if (!recipe) return;
+    const initial = new Set<number>();
+    recipe.ingredients.forEach((ing, idx) => {
+      if (isMissing(ing)) initial.add(idx);
+    });
+    setBuyChecked(initial);
+    setCopiedBuy(false);
+    setShoppingOpen(true);
+  };
+
+  const toggleBuy = (idx: number) => {
+    setBuyChecked((prev) => {
+      const next = new Set(prev);
+      if (next.has(idx)) next.delete(idx);
+      else next.add(idx);
+      return next;
+    });
+  };
+
+  const copyBuyList = async () => {
+    if (!recipe) return;
+    const text = recipe.ingredients
+      .filter((_, idx) => buyChecked.has(idx))
+      .map((ing) => `${ing.amount} ${ing.unit} ${ing.name}`)
+      .join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedBuy(true);
+      setTimeout(() => setCopiedBuy(false), 2000);
+    } catch {
+      /* ignore */
+    }
   };
 
   return (
@@ -426,6 +465,11 @@ export const GeneratorPage: React.FC = () => {
                           )}
                         </Button>
                       )}
+
+                      <Button size="md" variant="secondary" onClick={openShopping}>
+                        <ShoppingCart className="h-4 w-4" />
+                        Shopping list
+                      </Button>
                     </div>
                   </div>
 
@@ -544,6 +588,120 @@ export const GeneratorPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {shoppingOpen && recipe && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 backdrop-blur-sm sm:items-center"
+          onClick={() => setShoppingOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-t-3xl border border-line bg-surface p-5 shadow-lift sm:rounded-3xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h3 className="font-display text-xl text-ink">Shopping list</h3>
+                <p className="text-[12px] text-muted">
+                  {buyChecked.size} to buy · {recipe.ingredients.length - buyChecked.size} in pantry
+                </p>
+              </div>
+              <button
+                onClick={() => setShoppingOpen(false)}
+                className="grid h-9 w-9 place-items-center rounded-full text-muted transition-colors hover:bg-canvas-2 hover:text-ink"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-1">
+              <div>
+                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-brand-600">
+                  To buy
+                </p>
+                {recipe.ingredients.filter((_, idx) => buyChecked.has(idx)).length === 0 ? (
+                  <p className="rounded-xl bg-canvas p-3 text-[12px] text-muted">
+                    Nothing to buy — you have everything.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-line rounded-2xl border border-line bg-canvas/60 px-4">
+                    {recipe.ingredients.map((ing, idx) =>
+                      buyChecked.has(idx) ? (
+                        <li
+                          key={idx}
+                          className="flex items-center justify-between gap-3 py-2.5 text-[13px]"
+                        >
+                          <label className="flex cursor-pointer items-center gap-2 font-medium text-ink">
+                            <input
+                              type="checkbox"
+                              checked
+                              onChange={() => toggleBuy(idx)}
+                              className="h-4 w-4 accent-brand-500"
+                            />
+                            {ing.name}
+                          </label>
+                          <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-0.5 text-[11.5px] font-bold text-brand-700 ring-1 ring-brand-200">
+                            {ing.amount} {ing.unit}
+                          </span>
+                        </li>
+                      ) : null,
+                    )}
+                  </ul>
+                )}
+              </div>
+
+              <div>
+                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-leaf-600">
+                  In pantry
+                </p>
+                {recipe.ingredients.filter((_, idx) => !buyChecked.has(idx)).length === 0 ? (
+                  <p className="rounded-xl bg-canvas p-3 text-[12px] text-muted">
+                    Nothing marked as owned.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-line rounded-2xl border border-line bg-canvas/60 px-4">
+                    {recipe.ingredients.map((ing, idx) =>
+                      !buyChecked.has(idx) ? (
+                        <li
+                          key={idx}
+                          className="flex items-center justify-between gap-3 py-2.5 text-[13px]"
+                        >
+                          <label className="flex cursor-pointer items-center gap-2 font-medium text-muted">
+                            <input
+                              type="checkbox"
+                              checked={false}
+                              onChange={() => toggleBuy(idx)}
+                              className="h-4 w-4 accent-brand-500"
+                            />
+                            {ing.name}
+                          </label>
+                          <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11.5px] font-bold text-muted ring-1 ring-line">
+                            {ing.amount} {ing.unit}
+                          </span>
+                        </li>
+                      ) : null,
+                    )}
+                  </ul>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-center justify-between gap-3 border-t border-line pt-4">
+              <button
+                onClick={copyBuyList}
+                disabled={buyChecked.size === 0}
+                className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-line-strong px-3 py-1.5 text-[11.5px] font-semibold text-muted transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <ShoppingCart className="h-3.5 w-3.5" />
+                {copiedBuy ? 'Copied!' : 'Copy to buy list'}
+              </button>
+              <Button size="sm" variant="secondary" onClick={() => setShoppingOpen(false)}>
+                Done
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
