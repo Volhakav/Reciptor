@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../api/client';
-import { AlertCircle, ChefHat, Loader2, Plus, Search, Trash2, X } from 'lucide-react';
+import { AlertCircle, ChefHat, Loader2, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Field';
 
@@ -364,7 +364,7 @@ export const PantryPage: React.FC = () => {
                               className="grid h-8 w-8 place-items-center rounded-lg text-muted transition-colors hover:bg-canvas-2 hover:text-brand-600"
                               aria-label="Edit"
                             >
-                              <Plus className="h-3.5 w-3.5 rotate-45" />
+                              <Pencil className="h-3.5 w-3.5" />
                             </button>
                           )}
                           <button
