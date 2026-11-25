@@ -108,12 +108,12 @@ export const PantryPage: React.FC = () => {
         unit: addUnit.trim() || undefined,
         notes: addNotes.trim() || undefined,
       });
-      setSelectedProduct(null);
       await fetchItems();
     } catch (err: any) {
       console.error(err);
       setError(err.response?.data?.message || 'Failed to add item.');
     } finally {
+      setSelectedProduct(null);
       setAdding(false);
     }
   };
