@@ -1,3 +1,5 @@
+/// <reference types="node" />
+
 import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
@@ -131,7 +133,7 @@ const products: SeedProduct[] = [
 
 async function main() {
   console.log(`Seeding ${products.length} products...`);
-  for (const p of products) {
+  for (const p of products as SeedProduct[]) {
     await prisma.product.upsert({
       where: { name: p.name },
       update: { category: p.category, defaultUnit: p.defaultUnit, aliases: p.aliases || [] },
