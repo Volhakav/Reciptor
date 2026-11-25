@@ -71,6 +71,28 @@ export const GeneratorPage: React.FC = () => {
     setIngredients(ingredients.filter((i) => i !== item));
   };
 
+  const handleUsePantry = async () => {
+    try {
+      const res = await api.get('/pantry');
+      const names: string[] = (res.data || [])
+        .map((item: any) => item?.product?.name)
+        .filter(Boolean);
+      setIngredients((prev) => {
+        const set = new Set(prev.map((i) => i.toLowerCase().trim()));
+        const next = [...prev];
+        for (const name of names) {
+          if (!set.has(name.toLowerCase().trim())) {
+            next.push(name);
+            set.add(name.toLowerCase().trim());
+          }
+        }
+        return next;
+      });
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   const handleGenerate = async () => {
     if (ingredients.length === 0) {
       setError('Please add at least one ingredient!');
@@ -290,6 +312,13 @@ export const GeneratorPage: React.FC = () => {
               )}
 
               <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleUsePantry}
+                  className="rounded-full border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700 transition-colors hover:bg-brand-100"
+                >
+                  🧺 Use my pantry
+                </button>
                 <span className="text-[11px] font-semibold text-muted">Quick add:</span>
                 {SUGGESTIONS.filter((s) => !ingredients.includes(s)).map((s) => (
                   <button

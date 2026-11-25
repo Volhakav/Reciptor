@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Bookmark, LogIn, LogOut, Sparkles, KeyRound, UserPlus } from 'lucide-react';
+import { Bookmark, LogIn, LogOut, Package, Sparkles, KeyRound, UserPlus } from 'lucide-react';
 import { Logo, LogoMark } from './ui/Logo';
 import { cn } from '../lib/cn';
 
@@ -48,6 +48,10 @@ export const Header: React.FC = () => {
               <NavLink to="/favorites" className={navLinkClass}>
                 <Bookmark className="h-4 w-4" />
                 <span className="hidden sm:inline">Saved</span>
+              </NavLink>
+              <NavLink to="/pantry" className={navLinkClass}>
+                <Package className="h-4 w-4" />
+                <span className="hidden sm:inline">Pantry</span>
               </NavLink>
             </nav>
 

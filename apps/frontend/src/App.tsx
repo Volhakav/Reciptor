@@ -10,6 +10,7 @@ import { FavoritesPage } from './pages/FavoritesPage';
 import { RecipeDetailPage } from './pages/RecipeDetailPage';
 import { RegistrationSuccessPage } from './pages/RegistrationSuccessPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
+import { PantryPage } from './pages/PantryPage';
 
 const AppRoutes: React.FC = () => {
   const { isAuthenticated } = useAuth();
@@ -62,6 +63,14 @@ const AppRoutes: React.FC = () => {
           element={
             <ProtectedRoute>
               <ChangePasswordPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/pantry"
+          element={
+            <ProtectedRoute>
+              <PantryPage />
             </ProtectedRoute>
           }
         />
