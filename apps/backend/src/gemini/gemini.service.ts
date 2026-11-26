@@ -24,99 +24,27 @@ export class GeminiService {
   }
 
   async generateRecipe(dto: GenerateRecipeDto) {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const groqKey = process.env.GROQ_API_KEY;
+    const geminiKey = process.env.GEMINI_API_KEY;
 
     let recipe: any = null;
 
-    if (!this.ai && apiKey) {
-      this.initClient();
+    // 1. Try Groq (free, fast, stable) first.
+    if (groqKey && groqKey.trim().length > 0) {
+      recipe = await this.tryGenerateWithRetry(() => this.generateWithGroq(dto, groqKey), 'Groq');
     }
 
-    if (this.ai && apiKey && apiKey.trim().length > 0) {
-      try {
-        const prompt = `
-        You are a professional chef and nutritionist.
-        Generate a creative, delicious, and healthy recipe using these available ingredients: ${dto.ingredients.join(', ')}.
-        Take into account the target diet type: ${dto.dietType} (e.g. weight_loss for lower calories/carbs, weight_gain for higher protein/calories, keto for low carb).
-        Number of servings: ${dto.servings || 1}.
-
-        Return the output STRICTLY in valid JSON format matching this exact schema:
-        {
-          "title": "Recipe Name",
-          "description": "Short appetizing description of the dish",
-          "prepTimeMinutes": 25,
-          "calories": 450,
-          "proteins": 35,
-          "fats": 12,
-          "carbs": 40,
-          "ingredients": [
-            { "name": "Ingredient Name", "amount": 200, "unit": "g" }
-          ],
-          "instructions": [
-            { "step": 1, "title": "Step Title", "text": "Step detailed instructions..." }
-          ]
-        }
-        `;
-
-        const response = await this.ai.models.generateContent({
-          model: 'gemini-3.6-flash',
-          contents: prompt,
-          config: {
-            responseMimeType: 'application/json',
-          },
-        });
-
-        const jsonText = response.text || '{}';
-        recipe = JSON.parse(jsonText);
-      } catch (error) {
-        console.error(
-          '[GeminiService] Error calling Gemini API, using smart culinary generator:',
-          error,
-        );
+    // 2. Fall back to Gemini if Groq failed or is not configured.
+    if (!recipe && geminiKey && geminiKey.trim().length > 0) {
+      if (!this.ai) this.initClient();
+      if (this.ai) {
+        recipe = await this.tryGenerateWithRetry(() => this.generateWithGemini(dto), 'Gemini');
       }
     }
 
-    // Smart culinary generator fallback if API key is not set or API call fails
+    // 3. Final fallback: deterministic smart culinary generator (offline).
     if (!recipe) {
-      const mainIngredient = dto.ingredients[0] || 'Fresh Ingredients';
-      const dietLabel =
-        dto.dietType === 'weight_loss'
-          ? 'Fit & Light'
-          : dto.dietType === 'keto'
-            ? 'Keto Delight'
-            : 'Chef Special';
-
-      recipe = {
-        title: `${dietLabel} ${mainIngredient.charAt(0).toUpperCase() + mainIngredient.slice(1)} Bowl`,
-        description: `A delicate, nourishing home dish crafted with ${dto.ingredients.join(', ')} tailored for ${dto.dietType.replace('_', ' ')}.`,
-        prepTimeMinutes: 20,
-        calories: dto.dietType === 'weight_loss' ? 380 : 520,
-        proteins: 32,
-        fats: 14,
-        carbs: dto.dietType === 'keto' ? 8 : 42,
-        ingredients: dto.ingredients.map((ing) => ({
-          name: ing.charAt(0).toUpperCase() + ing.slice(1),
-          amount: Math.floor(Math.random() * 150) + 50,
-          unit: 'g',
-        })),
-        instructions: [
-          {
-            step: 1,
-            title: 'Prep Ingredients',
-            text: `Wash and chop ${dto.ingredients.join(', ')} into bite-sized pieces.`,
-          },
-          {
-            step: 2,
-            title: 'Cook & Season',
-            text: `Heat a pan over medium heat with a drop of olive oil. Sauté ${mainIngredient} for 5-7 minutes until golden brown.`,
-          },
-          {
-            step: 3,
-            title: 'Plate & Serve',
-            text: `Assemble all ingredients together into a warm serving bowl. Garnish with fresh herbs and serve immediately!`,
-          },
-        ],
-      };
+      recipe = this.buildFallbackRecipe(dto);
     }
 
     // Attach a dish image (real food photo from a free API, local illustration as fallback).
@@ -126,6 +54,134 @@ export class GeminiService {
     }
 
     return recipe;
+  }
+
+  private async tryGenerateWithRetry(fn: () => Promise<any>, label: string): Promise<any> {
+    const MAX_RETRIES = 3;
+    const DELAYS = [1000, 2000, 4000];
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      try {
+        const result = await fn();
+        if (result && typeof result === 'object' && result.title) {
+          return result;
+        }
+      } catch (error) {
+        console.warn(
+          `[GeminiService] ${label} attempt ${attempt + 1}/${MAX_RETRIES} failed:`,
+          error?.message || error,
+        );
+      }
+      if (attempt < MAX_RETRIES - 1) {
+        await new Promise((resolve) => setTimeout(resolve, DELAYS[attempt]));
+      }
+    }
+    return null;
+  }
+
+  private buildPrompt(dto: GenerateRecipeDto): string {
+    return `
+You are a professional chef and nutritionist.
+Generate a creative, delicious, and healthy recipe using these available ingredients: ${dto.ingredients.join(', ')}.
+Take into account the target diet type: ${dto.dietType} (e.g. weight_loss for lower calories/carbs, weight_gain for higher protein/calories, keto for low carb).
+Number of servings: ${dto.servings || 1}.
+
+Return the output STRICTLY in valid JSON format matching this exact schema:
+{
+  "title": "Recipe Name",
+  "description": "Short appetizing description of the dish",
+  "prepTimeMinutes": 25,
+  "calories": 450,
+  "proteins": 35,
+  "fats": 12,
+  "carbs": 40,
+  "ingredients": [
+    { "name": "Ingredient Name", "amount": 200, "unit": "g" }
+  ],
+  "instructions": [
+    { "step": 1, "title": "Step Title", "text": "Step detailed instructions..." }
+  ]
+}
+`;
+  }
+
+  private async generateWithGroq(dto: GenerateRecipeDto, apiKey: string): Promise<any> {
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: 'openai/gpt-oss-120b',
+        messages: [{ role: 'user', content: this.buildPrompt(dto) }],
+        response_format: { type: 'json_object' },
+        temperature: 0.7,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Groq HTTP ${response.status}: ${await response.text()}`);
+    }
+
+    const data: any = await response.json();
+    const content = data?.choices?.[0]?.message?.content;
+    if (!content) throw new Error('Groq returned empty content');
+    return JSON.parse(content);
+  }
+
+  private async generateWithGemini(dto: GenerateRecipeDto): Promise<any> {
+    const response = await this.ai!.models.generateContent({
+      model: 'gemini-2.0-flash',
+      contents: this.buildPrompt(dto),
+      config: {
+        responseMimeType: 'application/json',
+      },
+    });
+
+    const jsonText = response.text || '{}';
+    return JSON.parse(jsonText);
+  }
+
+  private buildFallbackRecipe(dto: GenerateRecipeDto): any {
+    const mainIngredient = dto.ingredients[0] || 'Fresh Ingredients';
+    const dietLabel =
+      dto.dietType === 'weight_loss'
+        ? 'Fit & Light'
+        : dto.dietType === 'keto'
+          ? 'Keto Delight'
+          : 'Chef Special';
+
+    return {
+      title: `${dietLabel} ${mainIngredient.charAt(0).toUpperCase() + mainIngredient.slice(1)} Bowl`,
+      description: `A delicate, nourishing home dish crafted with ${dto.ingredients.join(', ')} tailored for ${dto.dietType.replace('_', ' ')}.`,
+      prepTimeMinutes: 20,
+      calories: dto.dietType === 'weight_loss' ? 380 : 520,
+      proteins: 32,
+      fats: 14,
+      carbs: dto.dietType === 'keto' ? 8 : 42,
+      ingredients: dto.ingredients.map((ing) => ({
+        name: ing.charAt(0).toUpperCase() + ing.slice(1),
+        amount: Math.floor(Math.random() * 150) + 50,
+        unit: 'g',
+      })),
+      instructions: [
+        {
+          step: 1,
+          title: 'Prep Ingredients',
+          text: `Wash and chop ${dto.ingredients.join(', ')} into bite-sized pieces.`,
+        },
+        {
+          step: 2,
+          title: 'Cook & Season',
+          text: `Heat a pan over medium heat with a drop of olive oil. Sauté ${mainIngredient} for 5-7 minutes until golden brown.`,
+        },
+        {
+          step: 3,
+          title: 'Plate & Serve',
+          text: `Assemble all ingredients together into a warm serving bowl. Garnish with fresh herbs and serve immediately!`,
+        },
+      ],
+    };
   }
 
   private readonly PANTRY_STAPLES = new Set([
@@ -186,8 +242,18 @@ export class GeminiService {
    * and falls back to a locally generated SVG illustration when the network is unavailable.
    */
   private async buildDishImage(recipe: any, dto: GenerateRecipeDto): Promise<string> {
-    const photo = await this.fetchDishPhoto(recipe, dto);
-    if (photo) return photo;
+    // Cap total image-download time so a slow/unresponsive photo API never
+    // blocks recipe generation for too long (fall back to local SVG instead).
+    const IMAGE_TIMEOUT_MS = 8000;
+    try {
+      const photo = await Promise.race<string | null>([
+        this.fetchDishPhoto(recipe, dto),
+        new Promise<string | null>((resolve) => setTimeout(() => resolve(null), IMAGE_TIMEOUT_MS)),
+      ]);
+      if (photo) return photo;
+    } catch {
+      // ignore and fall back
+    }
     return this.buildLocalIllustration(recipe);
   }
 
@@ -197,7 +263,7 @@ export class GeminiService {
 
     for (const query of queries) {
       try {
-        const meals = await this.mealDbRequest(query);
+        const meals = await this.mealDbRequest(query, 4000);
         if (!meals || meals.length === 0) continue;
 
         // Deterministic pick so the same dish always shows the same photo.
@@ -248,16 +314,16 @@ export class GeminiService {
     return queries;
   }
 
-  private async mealDbRequest(query: string): Promise<any[]> {
+  private async mealDbRequest(query: string, timeoutMs = 4000): Promise<any[]> {
     const url = `https://www.themealdb.com/api/json/v1/1/${query}`;
-    const response = await this.httpGet(url, 6000);
+    const response = await this.httpGet(url, timeoutMs);
     if (!response.ok) return [];
     const json: any = await response.json();
     return Array.isArray(json?.meals) ? json.meals : [];
   }
 
   private async downloadAsDataUrl(url: string): Promise<string | null> {
-    const response = await this.httpGet(url, 8000);
+    const response = await this.httpGet(url, 5000);
     if (!response.ok) return null;
 
     const contentType = response.headers.get('content-type') || 'image/jpeg';
