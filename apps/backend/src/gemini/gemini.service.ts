@@ -257,8 +257,10 @@ Return the output STRICTLY in valid JSON format matching this exact schema:
     return this.buildLocalIllustration(recipe);
   }
 
-  /** Looks up a matching meal photo. Tries Pexels first (better matching), then TheMealDB. */
+  /** Looks up a matching meal photo. Tries Pexels, then Unsplash, then TheMealDB (validated). */
   private async fetchDishPhoto(recipe: any, dto: GenerateRecipeDto): Promise<string | null> {
+    const title = String(recipe?.title || '').trim();
+
     // 1. Try Pexels (better matching, requires free API key).
     const pexelsKey = process.env.PEXELS_API_KEY;
     if (pexelsKey && pexelsKey.trim().length > 0) {
@@ -266,16 +268,25 @@ Return the output STRICTLY in valid JSON format matching this exact schema:
       if (photo) return photo;
     }
 
-    // 2. Fall back to TheMealDB (free, no key).
+    // 2. Try Unsplash (requires free API key).
+    const unsplashKey = process.env.UNSPLASH_API_KEY;
+    if (unsplashKey && unsplashKey.trim().length > 0) {
+      const photo = await this.fetchUnsplashPhoto(recipe, unsplashKey);
+      if (photo) return photo;
+    }
+
+    // 3. Fall back to TheMealDB (free, no key) — validate name similarity.
     const queries = this.buildPhotoQueries(recipe, dto);
     for (const query of queries) {
       try {
         const meals = await this.mealDbRequest(query, 4000);
         if (!meals || meals.length === 0) continue;
 
-        const index = Math.abs(this.hash(recipe.title || '')) % meals.length;
-        const meal = meals[index];
-        const thumb: string | undefined = meal?.strMealThumb;
+        // Find a meal whose name is similar to the recipe title.
+        const bestMeal = this.findBestMealMatch(meals, title);
+        if (!bestMeal) continue;
+
+        const thumb: string | undefined = bestMeal?.strMealThumb;
         if (!thumb) continue;
 
         const dataUrl = await this.downloadAsDataUrl(thumb);
@@ -314,6 +325,84 @@ Return the output STRICTLY in valid JSON format matching this exact schema:
     } catch {
       return null;
     }
+  }
+
+  /** Searches Unsplash for a food photo matching the dish title. */
+  private async fetchUnsplashPhoto(recipe: any, apiKey: string): Promise<string | null> {
+    const title = String(recipe?.title || '').trim();
+    if (!title) return null;
+
+    const query = encodeURIComponent(`${title} food dish`);
+    const url = `https://api.unsplash.com/search/photos?query=${query}&per_page=3&orientation=landscape&content_filter=high`;
+
+    try {
+      const response = await this.httpGetWithAuthUnsplash(url, apiKey, 6000);
+      if (!response.ok) return null;
+
+      const json: any = await response.json();
+      const results: any[] = Array.isArray(json?.results) ? json.results : [];
+      if (results.length === 0) return null;
+
+      const index = Math.abs(this.hash(title)) % results.length;
+      const photo = results[index];
+      const imageUrl: string | undefined =
+        photo?.urls?.regular || photo?.urls?.small || photo?.urls?.full;
+      if (!imageUrl) return null;
+
+      return await this.downloadAsDataUrl(imageUrl);
+    } catch {
+      return null;
+    }
+  }
+
+  /** HTTP GET with Authorization: Client-ID (for Unsplash). */
+  private async httpGetWithAuthUnsplash(
+    url: string,
+    apiKey: string,
+    timeoutMs: number,
+  ): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, {
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'Reciptor/1.0',
+          Authorization: `Client-ID ${apiKey}`,
+        },
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** Finds the best matching meal from TheMealDB results by name similarity. */
+  private findBestMealMatch(meals: any[], title: string): any | null {
+    if (!meals || meals.length === 0) return null;
+    const titleWords = title
+      .toLowerCase()
+      .replace(/[^a-z\s]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length > 2);
+
+    if (titleWords.length === 0) return meals[0];
+
+    let best: any = null;
+    let bestScore = 0;
+    for (const meal of meals) {
+      const mealName = String(meal?.strMeal || '').toLowerCase();
+      let score = 0;
+      for (const w of titleWords) {
+        if (mealName.includes(w)) score++;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        best = meal;
+      }
+    }
+
+    // Only accept if at least one word matches (avoid random picks).
+    return bestScore > 0 ? best : null;
   }
 
   /** HTTP GET with Authorization header (for Pexels). */
