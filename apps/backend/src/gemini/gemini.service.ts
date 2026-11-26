@@ -257,16 +257,22 @@ Return the output STRICTLY in valid JSON format matching this exact schema:
     return this.buildLocalIllustration(recipe);
   }
 
-  /** Looks up a matching meal photo on TheMealDB and returns it as a base64 data URL. */
+  /** Looks up a matching meal photo. Tries Pexels first (better matching), then TheMealDB. */
   private async fetchDishPhoto(recipe: any, dto: GenerateRecipeDto): Promise<string | null> {
-    const queries = this.buildPhotoQueries(recipe, dto);
+    // 1. Try Pexels (better matching, requires free API key).
+    const pexelsKey = process.env.PEXELS_API_KEY;
+    if (pexelsKey && pexelsKey.trim().length > 0) {
+      const photo = await this.fetchPexelsPhoto(recipe, pexelsKey);
+      if (photo) return photo;
+    }
 
+    // 2. Fall back to TheMealDB (free, no key).
+    const queries = this.buildPhotoQueries(recipe, dto);
     for (const query of queries) {
       try {
         const meals = await this.mealDbRequest(query, 4000);
         if (!meals || meals.length === 0) continue;
 
-        // Deterministic pick so the same dish always shows the same photo.
         const index = Math.abs(this.hash(recipe.title || '')) % meals.length;
         const meal = meals[index];
         const thumb: string | undefined = meal?.strMealThumb;
@@ -280,6 +286,51 @@ Return the output STRICTLY in valid JSON format matching this exact schema:
     }
 
     return null;
+  }
+
+  /** Searches Pexels for a food photo matching the dish title. */
+  private async fetchPexelsPhoto(recipe: any, apiKey: string): Promise<string | null> {
+    const title = String(recipe?.title || '').trim();
+    if (!title) return null;
+
+    const query = encodeURIComponent(`${title} food dish`);
+    const url = `https://api.pexels.com/v1/search?query=${query}&per_page=3&orientation=landscape`;
+
+    try {
+      const response = await this.httpGetWithAuth(url, apiKey, 6000);
+      if (!response.ok) return null;
+
+      const json: any = await response.json();
+      const photos: any[] = Array.isArray(json?.photos) ? json.photos : [];
+      if (photos.length === 0) return null;
+
+      const index = Math.abs(this.hash(title)) % photos.length;
+      const photo = photos[index];
+      const imageUrl: string | undefined =
+        photo?.src?.large || photo?.src?.medium || photo?.src?.original;
+      if (!imageUrl) return null;
+
+      return await this.downloadAsDataUrl(imageUrl);
+    } catch {
+      return null;
+    }
+  }
+
+  /** HTTP GET with Authorization header (for Pexels). */
+  private async httpGetWithAuth(url: string, apiKey: string, timeoutMs: number): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, {
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'Reciptor/1.0',
+          Authorization: apiKey,
+        },
+      });
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private buildPhotoQueries(recipe: any, dto: GenerateRecipeDto): string[] {
