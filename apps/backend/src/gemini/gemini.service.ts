@@ -28,27 +28,36 @@ export class GeminiService {
     const geminiKey = process.env.GEMINI_API_KEY;
 
     let recipe: any = null;
+    let source = 'fallback';
 
     // 1. Try Groq (free, fast, stable) first.
     if (groqKey && groqKey.trim().length > 0) {
-      recipe = await this.tryGenerateWithRetry(() => this.generateWithGroq(dto, groqKey), 'Groq');
+      recipe = await this.tryGenerateWithRetry(
+        () => this.generateWithGroq(dto, groqKey),
+        'Groq',
+        dto,
+      );
+      if (recipe) source = 'groq';
     }
 
     // 2. Fall back to Gemini if Groq failed or is not configured.
     if (!recipe && geminiKey && geminiKey.trim().length > 0) {
       if (!this.ai) this.initClient();
       if (this.ai) {
-        recipe = await this.tryGenerateWithRetry(() => this.generateWithGemini(dto), 'Gemini');
+        recipe = await this.tryGenerateWithRetry(() => this.generateWithGemini(dto), 'Gemini', dto);
+        if (recipe) source = 'gemini';
       }
     }
 
     // 3. Final fallback: deterministic smart culinary generator (offline).
     if (!recipe) {
       recipe = this.buildFallbackRecipe(dto);
+      source = 'fallback';
     }
 
-    // Attach a dish image (real food photo from a free API, local illustration as fallback).
+    // Attach source and image.
     if (recipe) {
+      recipe.source = source;
       recipe.imageData = await this.buildDishImage(recipe, dto);
       this.tagPantryIngredients(recipe, dto.ingredients);
     }
@@ -56,13 +65,40 @@ export class GeminiService {
     return recipe;
   }
 
-  private async tryGenerateWithRetry(fn: () => Promise<any>, label: string): Promise<any> {
+  private validateRecipe(recipe: any, dto: GenerateRecipeDto): void {
+    if (!recipe || typeof recipe !== 'object') throw new Error('Recipe is not an object');
+    if (!recipe.title || typeof recipe.title !== 'string') throw new Error('Missing title');
+    if (!Array.isArray(recipe.ingredients) || recipe.ingredients.length === 0)
+      throw new Error('Missing ingredients');
+    if (!Array.isArray(recipe.instructions) || recipe.instructions.length < 2)
+      throw new Error('Missing instructions');
+    if (typeof recipe.calories !== 'number' || recipe.calories <= 0)
+      throw new Error('Invalid calories');
+    if (typeof recipe.prepTimeMinutes !== 'number' || recipe.prepTimeMinutes <= 0)
+      throw new Error('Invalid prepTimeMinutes');
+    if (dto.maxTimeMinutes && recipe.prepTimeMinutes > dto.maxTimeMinutes) {
+      recipe.prepTimeMinutes = dto.maxTimeMinutes;
+    }
+    if (!Array.isArray(recipe.unusedIngredients)) recipe.unusedIngredients = [];
+    if (!Array.isArray(recipe.tags)) recipe.tags = [];
+    if (!recipe.category) recipe.category = dto.category || 'dinner';
+    if (!recipe.cuisine) recipe.cuisine = dto.cuisine || 'international';
+    if (!recipe.servings) recipe.servings = dto.servings || 1;
+    if (!recipe.description) recipe.description = '';
+  }
+
+  private async tryGenerateWithRetry(
+    fn: () => Promise<any>,
+    label: string,
+    dto: GenerateRecipeDto,
+  ): Promise<any> {
     const MAX_RETRIES = 3;
     const DELAYS = [1000, 2000, 4000];
     for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
       try {
         const result = await fn();
         if (result && typeof result === 'object' && result.title) {
+          this.validateRecipe(result, dto);
           return result;
         }
       } catch (error) {
@@ -79,29 +115,70 @@ export class GeminiService {
   }
 
   private buildPrompt(dto: GenerateRecipeDto): string {
-    return `
-You are a professional chef and nutritionist.
-Generate a creative, delicious, and healthy recipe using these available ingredients: ${dto.ingredients.join(', ')}.
-Take into account the target diet type: ${dto.dietType} (e.g. weight_loss for lower calories/carbs, weight_gain for higher protein/calories, keto for low carb).
-Number of servings: ${dto.servings || 1}.
+    const lines: string[] = [];
+    lines.push('You are a professional chef and nutritionist.');
+    lines.push(
+      `Generate a creative, delicious, and healthy recipe using these available ingredients: ${dto.ingredients.join(', ')}.`,
+    );
 
-Return the output STRICTLY in valid JSON format matching this exact schema:
-{
-  "title": "Recipe Name",
-  "description": "Short appetizing description of the dish",
-  "prepTimeMinutes": 25,
-  "calories": 450,
-  "proteins": 35,
-  "fats": 12,
-  "carbs": 40,
-  "ingredients": [
-    { "name": "Ingredient Name", "amount": 200, "unit": "g" }
-  ],
-  "instructions": [
-    { "step": 1, "title": "Step Title", "text": "Step detailed instructions..." }
-  ]
-}
-`;
+    if (dto.category) lines.push(`Category: ${dto.category}.`);
+    lines.push(
+      `Target diet type: ${dto.dietType} (e.g. weight_loss for lower calories/carbs, weight_gain for higher protein/calories, keto for low carb).`,
+    );
+    if (dto.cuisine) lines.push(`Cuisine style: ${dto.cuisine}.`);
+    if (dto.maxTimeMinutes) lines.push(`Maximum preparation time: ${dto.maxTimeMinutes} minutes.`);
+    if (dto.excludeIngredients && dto.excludeIngredients.length > 0) {
+      lines.push(
+        `Do NOT use these ingredients (allergies/restrictions): ${dto.excludeIngredients.join(', ')}.`,
+      );
+    }
+    lines.push(`Number of servings: ${dto.servings || 1}.`);
+
+    lines.push('');
+    lines.push('Return the output STRICTLY in valid JSON format matching this exact schema:');
+    lines.push(
+      JSON.stringify(
+        {
+          title: 'Recipe Name',
+          description: 'Short appetizing description of the dish',
+          category: dto.category || 'dinner',
+          cuisine: dto.cuisine || 'international',
+          dietType: dto.dietType,
+          prepTimeMinutes: 25,
+          servings: dto.servings || 1,
+          calories: 450,
+          proteins: 35,
+          fats: 12,
+          carbs: 40,
+          ingredients: [{ name: 'Ingredient Name', amount: 200, unit: 'g' }],
+          unusedIngredients: ['ingredient not used'],
+          instructions: [{ step: 1, title: 'Step Title', text: 'Step detailed instructions...' }],
+          tags: ['tag1', 'tag2'],
+        },
+        null,
+        2,
+      ),
+    );
+
+    lines.push('');
+    lines.push('RULES:');
+    lines.push(
+      '- Every ingredient mentioned in instructions MUST appear in the ingredients list with an amount and unit.',
+    );
+    lines.push('- Do not reference any ingredient not listed in ingredients.');
+    lines.push('- If you need oil, salt, pepper, or spices, include them in ingredients.');
+    lines.push(
+      '- unusedIngredients: list input ingredients you did NOT use (empty array if all used).',
+    );
+    lines.push(
+      '- Make instructions specific and varied: include times, temperatures, and techniques.',
+    );
+    lines.push(
+      '- Do not use generic steps like "Prep Ingredients" / "Cook & Season" / "Plate & Serve".',
+    );
+    lines.push('- Keep prepTimeMinutes <= ' + (dto.maxTimeMinutes || 120) + '.');
+
+    return lines.join('\\n');
   }
 
   private async generateWithGroq(dto: GenerateRecipeDto, apiKey: string): Promise<any> {

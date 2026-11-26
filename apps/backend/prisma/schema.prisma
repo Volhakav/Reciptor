@@ -64,6 +64,11 @@ model Recipe {
   ingredients     Json
   instructions    Json
   dietType        String
+  category        String?
+  cuisine         String?
+  tags            Json?
+  unusedIngredients Json?
+  source          String?
   calories        Int?
   proteins        Int?
   fats            Int?

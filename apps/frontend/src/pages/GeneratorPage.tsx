@@ -23,11 +23,16 @@ interface RecipeResult {
   title: string;
   description: string;
   imageData?: string;
+  source?: 'groq' | 'gemini' | 'fallback';
   prepTimeMinutes: number;
   calories: number;
   proteins: number;
   fats: number;
   carbs: number;
+  category?: string;
+  cuisine?: string;
+  tags?: string[];
+  unusedIngredients?: string[];
   ingredients: Array<{ name: string; amount: number; unit: string; inPantry?: boolean }>;
   instructions: Array<{ step: number; title: string; text: string }>;
 }
@@ -51,6 +56,11 @@ export const GeneratorPage: React.FC = () => {
   ]);
   const [dietType, setDietType] = useState('weight_loss');
   const [servings, setServings] = useState(1);
+  const [category, setCategory] = useState('');
+  const [maxTime, setMaxTime] = useState('');
+  const [cuisine, setCuisine] = useState('');
+  const [excludeIngredients, setExcludeIngredients] = useState('');
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [recipe, setRecipe] = useState<RecipeResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -109,6 +119,13 @@ export const GeneratorPage: React.FC = () => {
         ingredients,
         dietType,
         servings,
+        category: category || undefined,
+        maxTimeMinutes: maxTime ? Number(maxTime) : undefined,
+        cuisine: cuisine.trim() || undefined,
+        excludeIngredients: excludeIngredients
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
       });
 
       setRecipe(response.data);
@@ -399,6 +416,83 @@ export const GeneratorPage: React.FC = () => {
               </div>
             </div>
 
+            {/* Advanced options */}
+            <div className="mt-5">
+              <button
+                type="button"
+                onClick={() => setShowAdvanced((v) => !v)}
+                className="flex w-full items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted transition-colors hover:text-ink"
+              >
+                <span>Advanced options</span>
+                <span className="text-[10px]">{showAdvanced ? '▲' : '▼'}</span>
+              </button>
+              {showAdvanced && (
+                <div className="mt-3 space-y-3">
+                  <label className="block">
+                    <span className="mb-1.5 flex items-center gap-1 text-xs font-semibold tracking-wide text-muted">
+                      Category
+                    </span>
+                    <select
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
+                      className="h-11 w-full rounded-xl border border-line-strong bg-white px-3.5 text-sm text-ink focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
+                    >
+                      <option value="">Any</option>
+                      <option value="breakfast">Breakfast</option>
+                      <option value="lunch">Lunch</option>
+                      <option value="dinner">Dinner</option>
+                      <option value="snack">Snack</option>
+                      <option value="dessert">Dessert</option>
+                      <option value="soup">Soup</option>
+                      <option value="salad">Salad</option>
+                      <option value="side">Side dish</option>
+                    </select>
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1.5 flex items-center gap-1 text-xs font-semibold tracking-wide text-muted">
+                      Cuisine (optional)
+                    </span>
+                    <input
+                      type="text"
+                      value={cuisine}
+                      onChange={(e) => setCuisine(e.target.value)}
+                      placeholder="e.g. Italian, Asian, Mexican"
+                      className="h-11 w-full rounded-xl border border-line-strong bg-white px-3.5 text-sm text-ink placeholder:text-muted/55 transition-all focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1.5 flex items-center gap-1 text-xs font-semibold tracking-wide text-muted">
+                      Max time (minutes)
+                    </span>
+                    <input
+                      type="number"
+                      value={maxTime}
+                      onChange={(e) => setMaxTime(e.target.value)}
+                      placeholder="e.g. 30"
+                      min={5}
+                      max={240}
+                      className="h-11 w-full rounded-xl border border-line-strong bg-white px-3.5 text-sm text-ink placeholder:text-muted/55 transition-all focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1.5 flex items-center gap-1 text-xs font-semibold tracking-wide text-muted">
+                      Exclude ingredients (comma-separated)
+                    </span>
+                    <input
+                      type="text"
+                      value={excludeIngredients}
+                      onChange={(e) => setExcludeIngredients(e.target.value)}
+                      placeholder="e.g. nuts, dairy, gluten"
+                      className="h-11 w-full rounded-xl border border-line-strong bg-white px-3.5 text-sm text-ink placeholder:text-muted/55 transition-all focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+
             {error && (
               <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-berry-500/25 bg-berry-50 p-3 text-[12.5px] font-medium text-berry-600">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -459,6 +553,11 @@ export const GeneratorPage: React.FC = () => {
                       <h2 className="font-display text-2xl leading-tight text-ink sm:text-[1.75rem]">
                         {recipe.title}
                       </h2>
+                      {recipe.source === 'fallback' && (
+                        <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[10.5px] font-bold text-amber-700 ring-1 ring-amber-200">
+                          ⚡ Simplified recipe (AI unavailable)
+                        </span>
+                      )}
                       <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
                         {recipe.description}
                       </p>
@@ -588,6 +687,26 @@ export const GeneratorPage: React.FC = () => {
                     </div>
 
                     <div>
+                      {recipe.unusedIngredients && recipe.unusedIngredients.length > 0 && (
+                        <p className="mt-3 text-[11.5px] text-muted">
+                          <span className="font-semibold text-ink">Not used in this recipe:</span>{' '}
+                          {recipe.unusedIngredients.join(', ')}
+                        </p>
+                      )}
+
+                      {recipe.tags && recipe.tags.length > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          {recipe.tags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded-full bg-canvas px-2.5 py-0.5 text-[10.5px] font-semibold text-muted ring-1 ring-line"
+                            >
+                              #{tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
                       <h3 className="mb-2.5 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-muted">
                         <span className="text-base">🍳</span> Instructions
                       </h3>
