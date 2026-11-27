@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
+import { computeMatch } from '../lib/matchScore';
 import {
   AlertCircle,
   Check,
@@ -9,6 +10,7 @@ import {
   Minus,
   Plus,
   RefreshCw,
+  Salad,
   ShoppingCart,
   Sparkles,
   Utensils,
@@ -64,12 +66,23 @@ export const GeneratorPage: React.FC = () => {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [recipes, setRecipes] = useState<RecipeResult[]>([]);
   const [activeRecipe, setActiveRecipe] = useState(0);
+  const [pantryNames, setPantryNames] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const [shoppingOpen, setShoppingOpen] = useState(false);
   const [buyChecked, setBuyChecked] = useState<Set<number>>(new Set());
   const [copiedBuy, setCopiedBuy] = useState(false);
+
+  useEffect(() => {
+    api
+      .get('/pantry')
+      .then((res) => {
+        const names = (res.data || []).map((i: any) => i.product?.name).filter(Boolean);
+        setPantryNames(names);
+      })
+      .catch(() => {});
+  }, []);
 
   const handleAddIngredient = (e: React.FormEvent) => {
     e.preventDefault();
@@ -676,8 +689,39 @@ export const GeneratorPage: React.FC = () => {
                     <div className="grid gap-6 md:grid-cols-[minmax(0,0.85fr)_1.15fr]">
                       <div>
                         <h3 className="mb-2.5 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-muted">
-                          <span className="text-base">🥗</span> Ingredients
+                          <Salad className="h-4 w-4 text-brand-500" />
+                          Ingredients
                         </h3>
+
+                        {pantryNames.length > 0 &&
+                          recipe.ingredients.length > 0 &&
+                          (() => {
+                            const m = computeMatch(recipe.ingredients, pantryNames);
+                            return (
+                              <div className="mb-2">
+                                <div className="flex items-center justify-between text-[10.5px] font-semibold">
+                                  <span className="text-muted">Pantry match</span>
+                                  <span
+                                    className={
+                                      m.percent >= 80
+                                        ? 'text-leaf-600'
+                                        : m.percent >= 50
+                                          ? 'text-brand-600'
+                                          : 'text-berry-600'
+                                    }
+                                  >
+                                    {m.have}/{m.total} ({m.percent}%)
+                                  </span>
+                                </div>
+                                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-canvas">
+                                  <div
+                                    className={`h-full rounded-full transition-all ${m.percent >= 80 ? 'bg-leaf-500' : m.percent >= 50 ? 'bg-brand-500' : 'bg-berry-500'}`}
+                                    style={{ width: `${m.percent}%` }}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })()}
                         <div className="mb-2 flex items-center gap-3 text-[10.5px] font-semibold text-muted">
                           <span className="flex items-center gap-1">
                             <span className="h-2 w-2 rounded-full bg-brand-500" /> to buy
