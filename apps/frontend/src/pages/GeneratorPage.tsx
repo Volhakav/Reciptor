@@ -4,21 +4,13 @@ import {
   AlertCircle,
   Check,
   ChefHat,
-  Circle,
-  Dumbbell,
-  Egg,
   Flame,
   Heart,
-  Leaf,
   Minus,
-  Package,
   Plus,
   RefreshCw,
-  Salad,
   ShoppingCart,
   Sparkles,
-  Sprout,
-  Star,
   Utensils,
   X,
   Zap,
@@ -47,10 +39,10 @@ interface RecipeResult {
 }
 
 const DIETS = [
-  { value: 'weight_loss', icon: Flame, title: 'Weight loss', hint: 'Calorie deficit' },
-  { value: 'weight_gain', icon: Dumbbell, title: 'Muscle gain', hint: 'High protein' },
-  { value: 'keto', icon: Leaf, title: 'Keto', hint: 'Low carb' },
-  { value: 'balanced', icon: Salad, title: 'Balanced', hint: 'Everyday meal' },
+  { value: 'weight_loss', emoji: '🔥', title: 'Weight loss', hint: 'Calorie deficit' },
+  { value: 'weight_gain', emoji: '💪', title: 'Muscle gain', hint: 'High protein' },
+  { value: 'keto', emoji: '🥑', title: 'Keto', hint: 'Low carb' },
+  { value: 'balanced', emoji: '🥗', title: 'Balanced', hint: 'Everyday meal' },
 ];
 
 const SUGGESTIONS = ['tomato', 'garlic', 'eggs', 'rice', 'avocado', 'mushrooms', 'salmon'];
@@ -225,23 +217,23 @@ export const GeneratorPage: React.FC = () => {
             <div className="relative h-52 w-52">
               <div className="absolute inset-0 rounded-full bg-white/10 ring-1 ring-white/20" />
               <div className="absolute inset-6 rounded-full border border-dashed border-white/25" />
-              <span className="animate-float absolute left-3 top-6 grid h-14 w-14 place-items-center rounded-2xl bg-white/90 shadow-soft">
-                <Leaf className="h-7 w-7 text-leaf-600" />
+              <span className="animate-float absolute left-3 top-6 grid h-14 w-14 place-items-center rounded-2xl bg-white/90 text-[26px] leading-none shadow-soft">
+                🥑
               </span>
               <span
-                className="animate-float absolute right-2 top-16 grid h-12 w-12 place-items-center rounded-2xl bg-white/90 shadow-soft"
+                className="animate-float absolute right-2 top-16 grid h-12 w-12 place-items-center rounded-2xl bg-white/90 text-2xl leading-none shadow-soft"
                 style={{ animationDelay: '-1.8s' }}
               >
-                <Circle className="h-6 w-6 fill-berry-500 text-berry-500" />
+                🍅
               </span>
               <span
-                className="animate-float absolute bottom-6 left-10 grid h-12 w-12 place-items-center rounded-2xl bg-white/90 shadow-soft"
+                className="animate-float absolute bottom-6 left-10 grid h-12 w-12 place-items-center rounded-2xl bg-white/90 text-2xl leading-none shadow-soft"
                 style={{ animationDelay: '-3.4s' }}
               >
-                <Egg className="h-6 w-6 text-amber-600" />
+                🥚
               </span>
-              <span className="absolute bottom-2 right-8 grid h-10 w-10 place-items-center rounded-xl bg-white/80 shadow-soft">
-                <Sprout className="h-5 w-5 text-leaf-600" />
+              <span className="absolute bottom-2 right-8 grid h-10 w-10 place-items-center rounded-xl bg-white/80 text-xl leading-none shadow-soft">
+                🌿
               </span>
             </div>
           </div>
@@ -342,8 +334,7 @@ export const GeneratorPage: React.FC = () => {
                   onClick={handleUsePantry}
                   className="rounded-full border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700 transition-colors hover:bg-brand-100"
                 >
-                  <Package className="h-3.5 w-3.5" />
-                  Use my pantry
+                  🧺 Use my pantry
                 </button>
                 <span className="text-[11px] font-semibold text-muted">Quick add:</span>
                 {SUGGESTIONS.filter((s) => !ingredients.includes(s)).map((s) => (
@@ -363,7 +354,6 @@ export const GeneratorPage: React.FC = () => {
               <p className="text-[11px] font-bold uppercase tracking-wider text-muted">Diet goal</p>
               <div className="grid grid-cols-2 gap-2">
                 {DIETS.map((diet) => {
-                  const { icon: Icon } = diet;
                   const active = dietType === diet.value;
                   return (
                     <button
@@ -378,9 +368,7 @@ export const GeneratorPage: React.FC = () => {
                       )}
                     >
                       <span className="flex items-center justify-between">
-                        <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-50 text-brand-600">
-                          <Icon className="h-5 w-5" />
-                        </span>
+                        <span className="text-lg leading-none">{diet.emoji}</span>
                         <span
                           className={cn(
                             'grid h-4 w-4 place-items-center rounded-full border transition-colors',
@@ -648,24 +636,12 @@ export const GeneratorPage: React.FC = () => {
                     <Utensils className="h-4 w-4 text-brand-500" />
                     Ready in about {recipe.prepTimeMinutes} minutes
                     {recipe.difficulty && (
-                      <span className="ml-auto inline-flex items-center gap-0.5 rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-ink ring-1 ring-line">
-                        {Array.from({
-                          length:
-                            recipe.difficulty === 'easy'
-                              ? 1
-                              : recipe.difficulty === 'medium'
-                                ? 2
-                                : 3,
-                        }).map((_, i) => (
-                          <Star key={i} className="h-3 w-3 fill-amber-400 text-amber-400" />
-                        ))}
-                        <span className="ml-1">
-                          {recipe.difficulty === 'easy'
-                            ? 'Easy'
-                            : recipe.difficulty === 'medium'
-                              ? 'Medium'
-                              : 'Hard'}
-                        </span>
+                      <span className="ml-auto rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-ink ring-1 ring-line">
+                        {recipe.difficulty === 'easy'
+                          ? '⭐ Easy'
+                          : recipe.difficulty === 'medium'
+                            ? '⭐⭐ Medium'
+                            : '⭐⭐⭐ Hard'}
                       </span>
                     )}
                   </div>
@@ -674,8 +650,7 @@ export const GeneratorPage: React.FC = () => {
                   <div className="grid gap-6 md:grid-cols-[minmax(0,0.85fr)_1.15fr]">
                     <div>
                       <h3 className="mb-2.5 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-muted">
-                        <Salad className="h-4 w-4 text-brand-500" />
-                        Ingredients
+                        <span className="text-base">🥗</span> Ingredients
                       </h3>
                       <div className="mb-2 flex items-center gap-3 text-[10.5px] font-semibold text-muted">
                         <span className="flex items-center gap-1">
@@ -742,8 +717,7 @@ export const GeneratorPage: React.FC = () => {
                       )}
 
                       <h3 className="mb-2.5 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-muted">
-                        <ChefHat className="h-4 w-4 text-brand-500" />
-                        Instructions
+                        <span className="text-base">🍳</span> Instructions
                       </h3>
                       <ol className="space-y-2.5">
                         {recipe.instructions.map((step) => (

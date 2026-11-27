@@ -1,15 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
-import {
-  ArrowRight,
-  Bookmark,
-  ChefHat,
-  ChevronLeft,
-  ChevronRight,
-  Sparkles,
-  Star,
-} from 'lucide-react';
+import { ArrowRight, Bookmark, ChefHat, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 
 interface SavedRecipeItem {
@@ -198,27 +190,12 @@ export const FavoritesPage: React.FC = () => {
                             {recipe.prepTimeMinutes} min
                           </span>
                           {recipe.difficulty && (
-                            <span className="inline-flex items-center gap-0.5 rounded-full bg-canvas px-2 py-0.5 text-[10px] font-bold text-ink ring-1 ring-line">
-                              {Array.from({
-                                length:
-                                  recipe.difficulty === 'easy'
-                                    ? 1
-                                    : recipe.difficulty === 'medium'
-                                      ? 2
-                                      : 3,
-                              }).map((_, i) => (
-                                <Star
-                                  key={i}
-                                  className="h-2.5 w-2.5 fill-amber-400 text-amber-400"
-                                />
-                              ))}
-                              <span className="ml-1">
-                                {recipe.difficulty === 'easy'
-                                  ? 'Easy'
-                                  : recipe.difficulty === 'medium'
-                                    ? 'Medium'
-                                    : 'Hard'}
-                              </span>
+                            <span className="rounded-full bg-canvas px-2 py-0.5 text-[10px] font-bold text-ink ring-1 ring-line">
+                              {recipe.difficulty === 'easy'
+                                ? '⭐ Easy'
+                                : recipe.difficulty === 'medium'
+                                  ? '⭐⭐ Medium'
+                                  : '⭐⭐⭐ Hard'}
                             </span>
                           )}
                         </span>
