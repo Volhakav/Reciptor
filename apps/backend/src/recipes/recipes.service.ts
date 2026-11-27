@@ -27,6 +27,7 @@ export class RecipesService {
         tags: aiRecipe.tags ?? [],
         unusedIngredients: aiRecipe.unusedIngredients ?? [],
         source: aiRecipe.source ?? null,
+        difficulty: aiRecipe.difficulty ?? null,
         calories: aiRecipe.calories,
         proteins: aiRecipe.proteins,
         fats: aiRecipe.fats,

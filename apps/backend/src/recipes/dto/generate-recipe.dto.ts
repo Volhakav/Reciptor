@@ -21,6 +21,12 @@ export enum RecipeCategory {
   SIDE = 'side',
 }
 
+export enum Difficulty {
+  EASY = 'easy',
+  MEDIUM = 'medium',
+  HARD = 'hard',
+}
+
 export class GenerateRecipeDto {
   @IsArray()
   @IsString({ each: true })

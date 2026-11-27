@@ -69,6 +69,7 @@ model Recipe {
   tags            Json?
   unusedIngredients Json?
   source          String?
+  difficulty      String?
   calories        Int?
   proteins        Int?
   fats            Int?

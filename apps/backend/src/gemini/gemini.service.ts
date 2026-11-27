@@ -82,9 +82,12 @@ export class GeminiService {
     if (!Array.isArray(recipe.unusedIngredients)) recipe.unusedIngredients = [];
     if (!Array.isArray(recipe.tags)) recipe.tags = [];
     if (!recipe.category) recipe.category = dto.category || 'dinner';
-    if (!recipe.cuisine) recipe.cuisine = dto.cuisine || 'international';
+    if (!recipe.difficulty || !['easy', 'medium', 'hard'].includes(recipe.difficulty))
+      recipe.difficulty = 'easy';
     if (!recipe.servings) recipe.servings = dto.servings || 1;
     if (!recipe.description) recipe.description = '';
+    if (!recipe.difficulty || !['easy', 'medium', 'hard'].includes(recipe.difficulty))
+      recipe.difficulty = 'easy';
   }
 
   private async tryGenerateWithRetry(
@@ -150,6 +153,7 @@ export class GeminiService {
           proteins: 35,
           fats: 12,
           carbs: 40,
+          difficulty: 'easy|medium|hard',
           ingredients: [{ name: 'Ingredient Name', amount: 200, unit: 'g' }],
           unusedIngredients: ['ingredient not used'],
           instructions: [{ step: 1, title: 'Step Title', text: 'Step detailed instructions...' }],
@@ -172,9 +176,13 @@ export class GeminiService {
     );
     lines.push(
       '- Make instructions specific and varied: include times, temperatures, and techniques.',
+      '- difficulty: easy (≤30 min, simple techniques), medium (30-60 min), hard (>60 min or advanced techniques).',
     );
     lines.push(
       '- Do not use generic steps like "Prep Ingredients" / "Cook & Season" / "Plate & Serve".',
+    );
+    lines.push(
+      '- difficulty: easy (≤30 min, ≤5 ingredients), medium (30-60 min), hard (>60 min or advanced techniques).',
     );
     lines.push('- Keep prepTimeMinutes <= ' + (dto.maxTimeMinutes || 120) + '.');
 
@@ -232,6 +240,7 @@ export class GeminiService {
       title: `${dietLabel} ${mainIngredient.charAt(0).toUpperCase() + mainIngredient.slice(1)} Bowl`,
       description: `A delicate, nourishing home dish crafted with ${dto.ingredients.join(', ')} tailored for ${dto.dietType.replace('_', ' ')}.`,
       prepTimeMinutes: 20,
+      difficulty: 'easy',
       calories: dto.dietType === 'weight_loss' ? 380 : 520,
       proteins: 32,
       fats: 14,

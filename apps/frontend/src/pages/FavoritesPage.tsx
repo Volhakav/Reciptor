@@ -16,6 +16,7 @@ interface SavedRecipeItem {
     fats: number;
     carbs: number;
     prepTimeMinutes: number;
+    difficulty?: 'easy' | 'medium' | 'hard';
     dietType: string;
     ingredients: Array<{ name: string; amount: number; unit: string }>;
     instructions: Array<{ step: number; title: string; text: string }>;
@@ -184,8 +185,19 @@ export const FavoritesPage: React.FC = () => {
                       </div>
 
                       <div className="mt-auto flex items-center justify-between pt-4 text-[12px]">
-                        <span className="font-semibold text-muted">
-                          {recipe.prepTimeMinutes} min
+                        <span className="flex items-center gap-2">
+                          <span className="font-semibold text-muted">
+                            {recipe.prepTimeMinutes} min
+                          </span>
+                          {recipe.difficulty && (
+                            <span className="rounded-full bg-canvas px-2 py-0.5 text-[10px] font-bold text-ink ring-1 ring-line">
+                              {recipe.difficulty === 'easy'
+                                ? '⭐ Easy'
+                                : recipe.difficulty === 'medium'
+                                  ? '⭐⭐ Medium'
+                                  : '⭐⭐⭐ Hard'}
+                            </span>
+                          )}
                         </span>
                         <span className="flex items-center gap-1 font-bold text-brand-600 transition-transform group-hover:translate-x-0.5">
                           View recipe

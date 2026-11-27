@@ -32,6 +32,7 @@ interface RecipeResult {
   category?: string;
   cuisine?: string;
   tags?: string[];
+  difficulty?: 'easy' | 'medium' | 'hard';
   unusedIngredients?: string[];
   ingredients: Array<{ name: string; amount: number; unit: string; inPantry?: boolean }>;
   instructions: Array<{ step: number; title: string; text: string }>;
@@ -157,7 +158,6 @@ export const GeneratorPage: React.FC = () => {
   const isMissing = (ing: { name: string; inPantry?: boolean }) => {
     if (ing.inPantry === false) return true;
     if (ing.inPantry === true) return false;
-    // Fallback (stare przepisy / brak flagi): porównanie po nazwie.
     return !ingredients.some((inp) => {
       const a = normalizeIng(inp);
       const b = normalizeIng(ing.name);
@@ -635,6 +635,15 @@ export const GeneratorPage: React.FC = () => {
                   <div className="flex items-center gap-2 rounded-xl bg-canvas px-3.5 py-2.5 text-[12px] font-semibold text-muted">
                     <Utensils className="h-4 w-4 text-brand-500" />
                     Ready in about {recipe.prepTimeMinutes} minutes
+                    {recipe.difficulty && (
+                      <span className="ml-auto rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-ink ring-1 ring-line">
+                        {recipe.difficulty === 'easy'
+                          ? '⭐ Easy'
+                          : recipe.difficulty === 'medium'
+                            ? '⭐⭐ Medium'
+                            : '⭐⭐⭐ Hard'}
+                      </span>
+                    )}
                   </div>
 
                   {/* Ingredients + steps */}
