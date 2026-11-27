@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, Bookmark, Leaf, Flame } from 'lucide-react';
+import { Sparkles, Bookmark, Leaf, Flame, Salad } from 'lucide-react';
 
 interface AuthShellProps {
   children: React.ReactNode;
@@ -66,8 +66,8 @@ export const AuthShell: React.FC<AuthShellProps> = ({ children }) => {
             {/* Floating preview card */}
             <div className="animate-float mt-10 w-64 rounded-2xl bg-white/95 p-4 shadow-lift ring-1 ring-white/60">
               <div className="flex items-center gap-2">
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-50 text-xl leading-none">
-                  🥗
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-50">
+                  <Salad className="h-5 w-5 text-brand-600" />
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-[13px] font-semibold text-ink">Lemon chicken bowl</p>

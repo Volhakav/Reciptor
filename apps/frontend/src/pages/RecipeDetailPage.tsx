@@ -1,7 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { api } from '../api/client';
-import { AlertCircle, ArrowLeft, Clock, Droplet, Dumbbell, Flame, Wheat } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ChefHat,
+  Clock,
+  Droplet,
+  Dumbbell,
+  Flame,
+  Salad,
+  Wheat,
+} from 'lucide-react';
 import { Button } from '../components/ui/Button';
 
 interface RecipeDetail {
@@ -193,7 +203,7 @@ export const RecipeDetailPage: React.FC = () => {
               <div className="mt-8 grid gap-7 md:grid-cols-[minmax(0,0.85fr)_1.15fr]">
                 <section>
                   <h2 className="mb-3 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-muted">
-                    <span className="text-base">🥗</span> Ingredients
+                    <Salad className="h-4 w-4 text-brand-500" /> Ingredients
                   </h2>
                   <ul className="divide-y divide-line rounded-2xl border border-line bg-canvas/60 px-4">
                     {recipe.ingredients.map((ing, idx) => (
@@ -212,7 +222,7 @@ export const RecipeDetailPage: React.FC = () => {
 
                 <section>
                   <h2 className="mb-3 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-muted">
-                    <span className="text-base">🍳</span> Step by step
+                    <ChefHat className="h-4 w-4 text-brand-500" /> Step by step
                   </h2>
                   <ol className="space-y-3">
                     {recipe.instructions.map((step) => (
