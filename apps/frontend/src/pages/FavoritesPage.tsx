@@ -19,6 +19,8 @@ interface SavedRecipeItem {
     prepTimeMinutes: number;
     difficulty?: 'easy' | 'medium' | 'hard';
     dietType: string;
+    category?: string;
+    tags?: string[];
     ingredients: Array<{ name: string; amount: number; unit: string }>;
     instructions: Array<{ step: number; title: string; text: string }>;
   };
@@ -34,9 +36,32 @@ export const FavoritesPage: React.FC = () => {
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const [pantryNames, setPantryNames] = useState<string[]>([]);
+  const [sortBy, setSortBy] = useState<'newest' | 'time' | 'difficulty' | 'name'>('newest');
+  const [filterCategory, setFilterCategory] = useState('');
 
   const navigate = useNavigate();
   const limit = 6;
+
+  // apply filter + sort
+  const filtered = favorites.filter(({ recipe }) => {
+    if (filterCategory && recipe.category !== filterCategory) return false;
+    return true;
+  });
+
+  const sorted = [...filtered].sort((a, b) => {
+    switch (sortBy) {
+      case 'time':
+        return a.recipe.prepTimeMinutes - b.recipe.prepTimeMinutes;
+      case 'difficulty': {
+        const rank = (d?: string) => (d === 'easy' ? 0 : d === 'medium' ? 1 : d === 'hard' ? 2 : 3);
+        return rank(a.recipe.difficulty) - rank(b.recipe.difficulty);
+      }
+      case 'name':
+        return a.recipe.title.localeCompare(b.recipe.title);
+      default:
+        return 0;
+    }
+  });
 
   useEffect(() => {
     fetchFavorites(page);
@@ -107,6 +132,36 @@ export const FavoritesPage: React.FC = () => {
           </Button>
         </div>
 
+        {/* Filters */}
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <select
+            value={filterCategory}
+            onChange={(e) => setFilterCategory(e.target.value)}
+            className="h-9 rounded-xl border border-line-strong bg-white px-3 text-xs text-ink focus:border-brand-400 focus:outline-none"
+          >
+            <option value="">All categories</option>
+            <option value="breakfast">Breakfast</option>
+            <option value="lunch">Lunch</option>
+            <option value="dinner">Dinner</option>
+            <option value="snack">Snack</option>
+            <option value="dessert">Dessert</option>
+            <option value="soup">Soup</option>
+            <option value="salad">Salad</option>
+            <option value="side">Side</option>
+          </select>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as any)}
+            className="h-9 rounded-xl border border-line-strong bg-white px-3 text-xs text-ink focus:border-brand-400 focus:outline-none"
+          >
+            <option value="newest">Newest first</option>
+            <option value="time">Fastest first</option>
+            <option value="difficulty">Easiest first</option>
+            <option value="name">Name A-Z</option>
+          </select>
+        </div>
+
         {/* Content */}
         <div className="mt-7">
           {loading ? (
@@ -123,6 +178,10 @@ export const FavoritesPage: React.FC = () => {
                   </div>
                 </div>
               ))}
+            </div>
+          ) : sorted.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-line-strong bg-white/60 px-6 py-14 text-center">
+              <p className="text-[13px] text-muted">No recipes match your filters.</p>
             </div>
           ) : favorites.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-line-strong bg-white/60 px-6 py-14 text-center">
@@ -142,7 +201,7 @@ export const FavoritesPage: React.FC = () => {
           ) : (
             <div className="space-y-8">
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-                {favorites.map(({ id, recipe }) => (
+                {sorted.map(({ id, recipe }) => (
                   <article
                     key={id}
                     onClick={() => navigate(`/recipes/${recipe.id}`)}
@@ -162,6 +221,11 @@ export const FavoritesPage: React.FC = () => {
                         <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-brand-700 shadow-xs">
                           {dietLabel(recipe.dietType)}
                         </span>
+                        {recipe.category && (
+                          <span className="absolute right-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-ink shadow-xs">
+                            {recipe.category}
+                          </span>
+                        )}
                         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 to-transparent" />
                       </div>
                     ) : (
@@ -179,6 +243,19 @@ export const FavoritesPage: React.FC = () => {
                       <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-relaxed text-muted">
                         {recipe.description}
                       </p>
+
+                      {recipe.tags && recipe.tags.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {recipe.tags.slice(0, 3).map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded-full bg-canvas px-2 py-0.5 text-[9.5px] font-semibold text-muted ring-1 ring-line"
+                            >
+                              #{tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
 
                       {pantryNames.length > 0 &&
                         recipe.ingredients &&

@@ -577,6 +577,11 @@ export const GeneratorPage: React.FC = () => {
                         <span className="rounded-full bg-white/95 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide text-brand-700 shadow-xs">
                           {DIETS.find((d) => d.value === dietType)?.title ?? dietType}
                         </span>
+                        {recipe.category && (
+                          <span className="rounded-full bg-white/95 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide text-ink shadow-xs">
+                            {recipe.category}
+                          </span>
+                        )}
                         <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide text-ink shadow-xs">
                           <Sparkles className="h-3 w-3 text-brand-500" />
                           AI recipe
