@@ -38,6 +38,13 @@ export const FavoritesPage: React.FC = () => {
   const [pantryNames, setPantryNames] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState<'newest' | 'time' | 'difficulty' | 'name'>('newest');
   const [filterCategory, setFilterCategory] = useState('');
+  const [filterTags, setFilterTags] = useState<string[]>([]);
+
+  const allTags = Array.from(new Set(favorites.flatMap(({ recipe }) => recipe.tags || [])));
+
+  const toggleTag = (tag: string) => {
+    setFilterTags((prev) => (prev.includes(tag) ? prev.filter((x) => x !== tag) : [...prev, tag]));
+  };
 
   const navigate = useNavigate();
   const limit = 6;
@@ -45,6 +52,8 @@ export const FavoritesPage: React.FC = () => {
   // apply filter + sort
   const filtered = favorites.filter(({ recipe }) => {
     if (filterCategory && recipe.category !== filterCategory) return false;
+    if (filterTags.length > 0 && !filterTags.some((t) => (recipe.tags || []).includes(t)))
+      return false;
     return true;
   });
 
@@ -161,6 +170,24 @@ export const FavoritesPage: React.FC = () => {
             <option value="name">Name A-Z</option>
           </select>
         </div>
+
+        {allTags.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {allTags.map((tag) => (
+              <button
+                key={tag}
+                onClick={() => toggleTag(tag)}
+                className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                  filterTags.includes(tag)
+                    ? 'bg-brand-500 text-white'
+                    : 'bg-canvas text-muted ring-1 ring-line hover:bg-canvas-2'
+                }`}
+              >
+                #{tag}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Content */}
         <div className="mt-7">
