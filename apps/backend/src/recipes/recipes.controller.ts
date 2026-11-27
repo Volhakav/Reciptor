@@ -9,8 +9,20 @@ export class RecipesController {
 
   @Post('generate')
   @UseGuards(JwtAuthGuard)
-  generate(@Body() dto: GenerateRecipeDto) {
-    return this.recipesService.generate(dto);
+  generate(@Body() dto: GenerateRecipeDto, @Req() req: any) {
+    return this.recipesService.generate(dto, req.user.id);
+  }
+
+  @Get('history')
+  @UseGuards(JwtAuthGuard)
+  getHistory(
+    @Req() req: any,
+    @Query('page') page: string = '1',
+    @Query('limit') limit: string = '12',
+  ) {
+    const pageNum = parseInt(page, 10) || 1;
+    const limitNum = parseInt(limit, 10) || 12;
+    return this.recipesService.getHistory(req.user.id, pageNum, limitNum);
   }
 
   @Get('favorites')
