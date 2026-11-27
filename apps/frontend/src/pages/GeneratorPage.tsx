@@ -62,7 +62,8 @@ export const GeneratorPage: React.FC = () => {
   const [cuisine, setCuisine] = useState('');
   const [excludeIngredients, setExcludeIngredients] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [recipe, setRecipe] = useState<RecipeResult | null>(null);
+  const [recipes, setRecipes] = useState<RecipeResult[]>([]);
+  const [activeRecipe, setActiveRecipe] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
@@ -112,7 +113,7 @@ export const GeneratorPage: React.FC = () => {
 
     setError('');
     setLoading(true);
-    setRecipe(null);
+    setRecipes([]);
     setSaved(false);
 
     try {
@@ -129,7 +130,8 @@ export const GeneratorPage: React.FC = () => {
           .filter(Boolean),
       });
 
-      setRecipe(response.data);
+      setRecipes(response.data || []);
+      setActiveRecipe(0);
     } catch (err: any) {
       console.error(err);
       setError(err.response?.data?.message || 'Failed to generate recipe. Please try again.');
@@ -139,9 +141,10 @@ export const GeneratorPage: React.FC = () => {
   };
 
   const handleSaveToFavorites = async () => {
-    if (!recipe?.id) return;
+    const currentRecipe = recipes[activeRecipe];
+    if (!currentRecipe?.id) return;
     try {
-      await api.post(`/recipes/${recipe.id}/save`);
+      await api.post(`/recipes/${currentRecipe.id}/save`);
       setSaved(true);
     } catch (err: any) {
       console.error(err);
@@ -166,9 +169,10 @@ export const GeneratorPage: React.FC = () => {
   };
 
   const openShopping = () => {
-    if (!recipe) return;
+    const currentRecipe = recipes[activeRecipe];
+    if (!currentRecipe) return;
     const initial = new Set<number>();
-    recipe.ingredients.forEach((ing, idx) => {
+    currentRecipe.ingredients.forEach((ing, idx) => {
       if (isMissing(ing)) initial.add(idx);
     });
     setBuyChecked(initial);
@@ -199,6 +203,8 @@ export const GeneratorPage: React.FC = () => {
       /* ignore */
     }
   };
+
+  const recipe = recipes.length > 0 ? recipes[activeRecipe] : null;
 
   return (
     <div className="relative">
@@ -516,231 +522,252 @@ export const GeneratorPage: React.FC = () => {
           <div className="min-w-0">
             {loading && <RecipeSkeleton />}
 
-            {!loading && !recipe && <EmptyState />}
+            {!loading && recipes.length === 0 && <EmptyState />}
 
-            {!loading && recipe && (
-              <article className="animate-rise overflow-hidden rounded-3xl border border-line bg-surface shadow-lift">
-                {/* Image */}
-                {recipe.imageData && (
-                  <div className="relative">
-                    <img
-                      src={recipe.imageData}
-                      alt={recipe.title}
-                      loading="lazy"
-                      onError={(e) => {
-                        const wrapper = (e.currentTarget as HTMLImageElement).parentElement;
-                        if (wrapper) wrapper.style.display = 'none';
-                      }}
-                      className="h-56 w-full object-cover sm:h-72"
-                    />
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
-                    <div className="absolute bottom-3 left-3 flex flex-wrap gap-1.5">
-                      <span className="rounded-full bg-white/95 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide text-brand-700 shadow-xs">
-                        {DIETS.find((d) => d.value === dietType)?.title ?? dietType}
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide text-ink shadow-xs">
-                        <Sparkles className="h-3 w-3 text-brand-500" />
-                        AI recipe
-                      </span>
-                    </div>
+            {!loading && recipes.length > 0 && recipe && (
+              <div className="space-y-4">
+                {recipes.length > 1 && (
+                  <div className="flex gap-2">
+                    {recipes.map((_, idx) => (
+                      <button
+                        key={idx}
+                        onClick={() => setActiveRecipe(idx)}
+                        className={cn(
+                          'rounded-full px-4 py-2 text-[13px] font-semibold transition-all',
+                          activeRecipe === idx
+                            ? 'bg-brand-500 text-white shadow-glow'
+                            : 'bg-surface text-muted ring-1 ring-line hover:bg-canvas-2 hover:text-ink',
+                        )}
+                      >
+                        Recipe {idx + 1}
+                      </button>
+                    ))}
                   </div>
                 )}
 
-                <div className="space-y-6 p-5 sm:p-7">
-                  {/* Title + actions */}
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0">
-                      <h2 className="font-display text-2xl leading-tight text-ink sm:text-[1.75rem]">
-                        {recipe.title}
-                      </h2>
-                      {recipe.source === 'fallback' && (
-                        <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[10.5px] font-bold text-amber-700 ring-1 ring-amber-200">
-                          ⚡ Simplified recipe (AI unavailable)
+                <article className="animate-rise overflow-hidden rounded-3xl border border-line bg-surface shadow-lift">
+                  {/* Image */}
+                  {recipe.imageData && (
+                    <div className="relative">
+                      <img
+                        src={recipe.imageData}
+                        alt={recipe.title}
+                        loading="lazy"
+                        onError={(e) => {
+                          const wrapper = (e.currentTarget as HTMLImageElement).parentElement;
+                          if (wrapper) wrapper.style.display = 'none';
+                        }}
+                        className="h-56 w-full object-cover sm:h-72"
+                      />
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
+                      <div className="absolute bottom-3 left-3 flex flex-wrap gap-1.5">
+                        <span className="rounded-full bg-white/95 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide text-brand-700 shadow-xs">
+                          {DIETS.find((d) => d.value === dietType)?.title ?? dietType}
                         </span>
-                      )}
-                      <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-                        {recipe.description}
-                      </p>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide text-ink shadow-xs">
+                          <Sparkles className="h-3 w-3 text-brand-500" />
+                          AI recipe
+                        </span>
+                      </div>
                     </div>
+                  )}
 
-                    <div className="flex shrink-0 items-center gap-2">
-                      <button
-                        onClick={handleGenerate}
-                        className="grid h-10 w-10 place-items-center rounded-xl border border-line-strong bg-white text-muted transition-colors hover:border-brand-300 hover:text-brand-600"
-                        title="Generate another"
-                      >
-                        <RefreshCw className="h-4 w-4" />
-                        <span className="sr-only">Generate another</span>
-                      </button>
-
-                      {recipe.id && (
-                        <Button
-                          size="md"
-                          variant={saved ? 'soft' : 'primary'}
-                          onClick={handleSaveToFavorites}
-                          disabled={saved}
-                        >
-                          {saved ? (
-                            <>
-                              <Check className="h-4 w-4" />
-                              Saved
-                            </>
-                          ) : (
-                            <>
-                              <Heart className="h-4 w-4" />
-                              Save recipe
-                            </>
-                          )}
-                        </Button>
-                      )}
-
-                      <Button size="md" variant="secondary" onClick={openShopping}>
-                        <ShoppingCart className="h-4 w-4" />
-                        Shopping list
-                      </Button>
-                    </div>
-                  </div>
-
-                  {/* Macros */}
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    {[
-                      { label: 'Calories', value: recipe.calories, unit: 'kcal', tone: 'brand' },
-                      { label: 'Protein', value: recipe.proteins, unit: 'g', tone: 'leaf' },
-                      { label: 'Fats', value: recipe.fats, unit: 'g', tone: 'sun' },
-                      { label: 'Carbs', value: recipe.carbs, unit: 'g', tone: 'berry' },
-                    ].map((macro) => (
-                      <div
-                        key={macro.label}
-                        className={cn(
-                          'rounded-2xl border p-3 text-center',
-                          macro.tone === 'brand' && 'border-brand-100 bg-brand-50',
-                          macro.tone === 'leaf' && 'border-leaf-100 bg-leaf-50',
-                          macro.tone === 'sun' && 'border-sun-500/20 bg-sun-50',
-                          macro.tone === 'berry' && 'border-berry-500/15 bg-berry-50',
-                        )}
-                      >
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-muted">
-                          {macro.label}
-                        </p>
-                        <p className="mt-0.5 text-lg font-extrabold tabular-nums text-ink">
-                          {macro.value}
-                          <span className="ml-0.5 text-[11px] font-bold text-muted">
-                            {macro.unit}
+                  <div className="space-y-6 p-5 sm:p-7">
+                    {/* Title + actions */}
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0">
+                        <h2 className="font-display text-2xl leading-tight text-ink sm:text-[1.75rem]">
+                          {recipe.title}
+                        </h2>
+                        {recipe.source === 'fallback' && (
+                          <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[10.5px] font-bold text-amber-700 ring-1 ring-amber-200">
+                            ⚡ Simplified recipe (AI unavailable)
                           </span>
+                        )}
+                        <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+                          {recipe.description}
                         </p>
                       </div>
-                    ))}
-                  </div>
 
-                  <div className="flex items-center gap-2 rounded-xl bg-canvas px-3.5 py-2.5 text-[12px] font-semibold text-muted">
-                    <Utensils className="h-4 w-4 text-brand-500" />
-                    Ready in about {recipe.prepTimeMinutes} minutes
-                    {recipe.difficulty && (
-                      <span className="ml-auto rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-ink ring-1 ring-line">
-                        {recipe.difficulty === 'easy'
-                          ? '⭐ Easy'
-                          : recipe.difficulty === 'medium'
-                            ? '⭐⭐ Medium'
-                            : '⭐⭐⭐ Hard'}
-                      </span>
-                    )}
-                  </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <button
+                          onClick={handleGenerate}
+                          className="grid h-10 w-10 place-items-center rounded-xl border border-line-strong bg-white text-muted transition-colors hover:border-brand-300 hover:text-brand-600"
+                          title="Generate another"
+                        >
+                          <RefreshCw className="h-4 w-4" />
+                          <span className="sr-only">Generate another</span>
+                        </button>
 
-                  {/* Ingredients + steps */}
-                  <div className="grid gap-6 md:grid-cols-[minmax(0,0.85fr)_1.15fr]">
-                    <div>
-                      <h3 className="mb-2.5 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-muted">
-                        <span className="text-base">🥗</span> Ingredients
-                      </h3>
-                      <div className="mb-2 flex items-center gap-3 text-[10.5px] font-semibold text-muted">
-                        <span className="flex items-center gap-1">
-                          <span className="h-2 w-2 rounded-full bg-brand-500" /> to buy
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <span className="h-2 w-2 rounded-full bg-line-strong" /> have
-                        </span>
-                      </div>
-                      <ul className="divide-y divide-line rounded-2xl border border-line bg-canvas/60 px-4">
-                        {recipe.ingredients.map((ing, idx) => {
-                          const missing = isMissing(ing);
-                          return (
-                            <li
-                              key={idx}
-                              className="flex items-center justify-between gap-3 py-2.5 text-[13px]"
-                            >
-                              <span className="flex items-center gap-2 font-medium text-ink">
-                                {missing && (
-                                  <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
-                                )}
-                                {ing.name}
-                                {missing && (
-                                  <span className="text-[10px] font-bold uppercase tracking-wide text-brand-600">
-                                    buy
-                                  </span>
-                                )}
-                              </span>
-                              <span
-                                className={
-                                  'shrink-0 rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ring-1 ' +
-                                  (missing
-                                    ? 'bg-brand-50 text-brand-700 ring-brand-200'
-                                    : 'bg-white text-brand-600 ring-brand-100')
-                                }
-                              >
-                                {ing.amount} {ing.unit}
-                              </span>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-
-                    <div>
-                      {recipe.unusedIngredients && recipe.unusedIngredients.length > 0 && (
-                        <p className="mt-3 text-[11.5px] text-muted">
-                          <span className="font-semibold text-ink">Not used in this recipe:</span>{' '}
-                          {recipe.unusedIngredients.join(', ')}
-                        </p>
-                      )}
-
-                      {recipe.tags && recipe.tags.length > 0 && (
-                        <div className="mt-3 flex flex-wrap gap-1.5">
-                          {recipe.tags.map((tag) => (
-                            <span
-                              key={tag}
-                              className="rounded-full bg-canvas px-2.5 py-0.5 text-[10.5px] font-semibold text-muted ring-1 ring-line"
-                            >
-                              #{tag}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      <h3 className="mb-2.5 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-muted">
-                        <span className="text-base">🍳</span> Instructions
-                      </h3>
-                      <ol className="space-y-2.5">
-                        {recipe.instructions.map((step) => (
-                          <li
-                            key={step.step}
-                            className="flex gap-3 rounded-2xl border border-line bg-white p-3"
+                        {recipe.id && (
+                          <Button
+                            size="md"
+                            variant={saved ? 'soft' : 'primary'}
+                            onClick={handleSaveToFavorites}
+                            disabled={saved}
                           >
-                            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-brand-400 text-[11.5px] font-bold text-white shadow-glow">
-                              {step.step}
+                            {saved ? (
+                              <>
+                                <Check className="h-4 w-4" />
+                                Saved
+                              </>
+                            ) : (
+                              <>
+                                <Heart className="h-4 w-4" />
+                                Save recipe
+                              </>
+                            )}
+                          </Button>
+                        )}
+
+                        <Button size="md" variant="secondary" onClick={openShopping}>
+                          <ShoppingCart className="h-4 w-4" />
+                          Shopping list
+                        </Button>
+                      </div>
+                    </div>
+
+                    {/* Macros */}
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                      {[
+                        { label: 'Calories', value: recipe.calories, unit: 'kcal', tone: 'brand' },
+                        { label: 'Protein', value: recipe.proteins, unit: 'g', tone: 'leaf' },
+                        { label: 'Fats', value: recipe.fats, unit: 'g', tone: 'sun' },
+                        { label: 'Carbs', value: recipe.carbs, unit: 'g', tone: 'berry' },
+                      ].map((macro) => (
+                        <div
+                          key={macro.label}
+                          className={cn(
+                            'rounded-2xl border p-3 text-center',
+                            macro.tone === 'brand' && 'border-brand-100 bg-brand-50',
+                            macro.tone === 'leaf' && 'border-leaf-100 bg-leaf-50',
+                            macro.tone === 'sun' && 'border-sun-500/20 bg-sun-50',
+                            macro.tone === 'berry' && 'border-berry-500/15 bg-berry-50',
+                          )}
+                        >
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-muted">
+                            {macro.label}
+                          </p>
+                          <p className="mt-0.5 text-lg font-extrabold tabular-nums text-ink">
+                            {macro.value}
+                            <span className="ml-0.5 text-[11px] font-bold text-muted">
+                              {macro.unit}
                             </span>
-                            <div className="min-w-0">
-                              <p className="text-[12.5px] font-bold text-ink">{step.title}</p>
-                              <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">
-                                {step.text}
-                              </p>
-                            </div>
-                          </li>
-                        ))}
-                      </ol>
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-2 rounded-xl bg-canvas px-3.5 py-2.5 text-[12px] font-semibold text-muted">
+                      <Utensils className="h-4 w-4 text-brand-500" />
+                      Ready in about {recipe.prepTimeMinutes} minutes
+                      {recipe.difficulty && (
+                        <span className="ml-auto rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-ink ring-1 ring-line">
+                          {recipe.difficulty === 'easy'
+                            ? '⭐ Easy'
+                            : recipe.difficulty === 'medium'
+                              ? '⭐⭐ Medium'
+                              : '⭐⭐⭐ Hard'}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Ingredients + steps */}
+                    <div className="grid gap-6 md:grid-cols-[minmax(0,0.85fr)_1.15fr]">
+                      <div>
+                        <h3 className="mb-2.5 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-muted">
+                          <span className="text-base">🥗</span> Ingredients
+                        </h3>
+                        <div className="mb-2 flex items-center gap-3 text-[10.5px] font-semibold text-muted">
+                          <span className="flex items-center gap-1">
+                            <span className="h-2 w-2 rounded-full bg-brand-500" /> to buy
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <span className="h-2 w-2 rounded-full bg-line-strong" /> have
+                          </span>
+                        </div>
+                        <ul className="divide-y divide-line rounded-2xl border border-line bg-canvas/60 px-4">
+                          {recipe.ingredients.map((ing, idx) => {
+                            const missing = isMissing(ing);
+                            return (
+                              <li
+                                key={idx}
+                                className="flex items-center justify-between gap-3 py-2.5 text-[13px]"
+                              >
+                                <span className="flex items-center gap-2 font-medium text-ink">
+                                  {missing && (
+                                    <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
+                                  )}
+                                  {ing.name}
+                                  {missing && (
+                                    <span className="text-[10px] font-bold uppercase tracking-wide text-brand-600">
+                                      buy
+                                    </span>
+                                  )}
+                                </span>
+                                <span
+                                  className={
+                                    'shrink-0 rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ring-1 ' +
+                                    (missing
+                                      ? 'bg-brand-50 text-brand-700 ring-brand-200'
+                                      : 'bg-white text-brand-600 ring-brand-100')
+                                  }
+                                >
+                                  {ing.amount} {ing.unit}
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+
+                      <div>
+                        {recipe.unusedIngredients && recipe.unusedIngredients.length > 0 && (
+                          <p className="mt-3 text-[11.5px] text-muted">
+                            <span className="font-semibold text-ink">Not used in this recipe:</span>{' '}
+                            {recipe.unusedIngredients.join(', ')}
+                          </p>
+                        )}
+
+                        {recipe.tags && recipe.tags.length > 0 && (
+                          <div className="mt-3 flex flex-wrap gap-1.5">
+                            {recipe.tags.map((tag) => (
+                              <span
+                                key={tag}
+                                className="rounded-full bg-canvas px-2.5 py-0.5 text-[10.5px] font-semibold text-muted ring-1 ring-line"
+                              >
+                                #{tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        <h3 className="mb-2.5 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-muted">
+                          <span className="text-base">🍳</span> Instructions
+                        </h3>
+                        <ol className="space-y-2.5">
+                          {recipe.instructions.map((step) => (
+                            <li
+                              key={step.step}
+                              className="flex gap-3 rounded-2xl border border-line bg-white p-3"
+                            >
+                              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-brand-400 text-[11.5px] font-bold text-white shadow-glow">
+                                {step.step}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="text-[12.5px] font-bold text-ink">{step.title}</p>
+                                <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">
+                                  {step.text}
+                                </p>
+                              </div>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </article>
+                </article>
+              </div>
             )}
           </div>
         </div>

@@ -23,46 +23,74 @@ export class GeminiService {
     }
   }
 
-  async generateRecipe(dto: GenerateRecipeDto) {
+  async generateRecipe(dto: GenerateRecipeDto): Promise<any[]> {
     const groqKey = process.env.GROQ_API_KEY;
     const geminiKey = process.env.GEMINI_API_KEY;
 
-    let recipe: any = null;
+    let recipes: any[] = [];
     let source = 'fallback';
 
     // 1. Try Groq (free, fast, stable) first.
     if (groqKey && groqKey.trim().length > 0) {
-      recipe = await this.tryGenerateWithRetry(
+      const result = await this.tryGenerateWithRetry(
         () => this.generateWithGroq(dto, groqKey),
         'Groq',
         dto,
       );
-      if (recipe) source = 'groq';
+      if (result) {
+        recipes = this.normalizeRecipes(result);
+        if (recipes.length > 0) source = 'groq';
+      }
     }
 
     // 2. Fall back to Gemini if Groq failed or is not configured.
-    if (!recipe && geminiKey && geminiKey.trim().length > 0) {
+    if (recipes.length === 0 && geminiKey && geminiKey.trim().length > 0) {
       if (!this.ai) this.initClient();
       if (this.ai) {
-        recipe = await this.tryGenerateWithRetry(() => this.generateWithGemini(dto), 'Gemini', dto);
-        if (recipe) source = 'gemini';
+        const result = await this.tryGenerateWithRetry(
+          () => this.generateWithGemini(dto),
+          'Gemini',
+          dto,
+        );
+        if (result) {
+          recipes = this.normalizeRecipes(result);
+          if (recipes.length > 0) source = 'gemini';
+        }
       }
     }
 
     // 3. Final fallback: deterministic smart culinary generator (offline).
-    if (!recipe) {
-      recipe = this.buildFallbackRecipe(dto);
+    if (recipes.length === 0) {
+      recipes = [this.buildFallbackRecipe(dto)];
       source = 'fallback';
     }
 
-    // Attach source and image.
-    if (recipe) {
+    // Limit to 3 recipes.
+    recipes = recipes.slice(0, 3);
+
+    // Attach source, image, and pantry tags to each.
+    for (const recipe of recipes) {
       recipe.source = source;
       recipe.imageData = await this.buildDishImage(recipe, dto);
       this.tagPantryIngredients(recipe, dto.ingredients);
     }
 
-    return recipe;
+    return recipes;
+  }
+
+  /** Normalizes AI response into an array of recipes. */
+  private normalizeRecipes(result: any): any[] {
+    if (!result) return [];
+    if (Array.isArray(result.recipes)) {
+      return result.recipes.filter((r: any) => r && r.title);
+    }
+    if (result.title) {
+      return [result];
+    }
+    if (Array.isArray(result)) {
+      return result.filter((r: any) => r && r.title);
+    }
+    return [];
   }
 
   private validateRecipe(recipe: any, dto: GenerateRecipeDto): void {
@@ -100,15 +128,31 @@ export class GeminiService {
     for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
       try {
         const result = await fn();
-        if (result && typeof result === 'object' && result.title) {
-          this.validateRecipe(result, dto);
-          return result;
+        if (result && typeof result === 'object') {
+          // Accept either { recipes: [...] } or a single recipe { title: ... }
+          const hasRecipes = Array.isArray(result.recipes) && result.recipes.length > 0;
+          const hasTitle = !!result.title;
+          if (hasRecipes || hasTitle) {
+            // Validate each recipe.
+            const toValidate = hasRecipes ? result.recipes : [result];
+            for (const r of toValidate) this.validateRecipe(r, dto);
+            return result;
+          }
         }
       } catch (error) {
+        const isRateLimit =
+          error?.message?.includes('429') ||
+          error?.message?.includes('rate_limit') ||
+          error?.message?.includes('Too Many Requests');
         console.warn(
           `[GeminiService] ${label} attempt ${attempt + 1}/${MAX_RETRIES} failed:`,
           error?.message || error,
         );
+        if (isRateLimit && attempt < MAX_RETRIES - 1) {
+          // Wait longer for rate limit reset.
+          await new Promise((resolve) => setTimeout(resolve, 5000));
+          continue;
+        }
       }
       if (attempt < MAX_RETRIES - 1) {
         await new Promise((resolve) => setTimeout(resolve, DELAYS[attempt]));
@@ -142,22 +186,28 @@ export class GeminiService {
     lines.push(
       JSON.stringify(
         {
-          title: 'Recipe Name',
-          description: 'Short appetizing description of the dish',
-          category: dto.category || 'dinner',
-          cuisine: dto.cuisine || 'international',
-          dietType: dto.dietType,
-          prepTimeMinutes: 25,
-          servings: dto.servings || 1,
-          calories: 450,
-          proteins: 35,
-          fats: 12,
-          carbs: 40,
-          difficulty: 'easy|medium|hard',
-          ingredients: [{ name: 'Ingredient Name', amount: 200, unit: 'g' }],
-          unusedIngredients: ['ingredient not used'],
-          instructions: [{ step: 1, title: 'Step Title', text: 'Step detailed instructions...' }],
-          tags: ['tag1', 'tag2'],
+          recipes: [
+            {
+              title: 'Recipe Name',
+              description: 'Short appetizing description of the dish',
+              category: dto.category || 'dinner',
+              cuisine: dto.cuisine || 'international',
+              dietType: dto.dietType,
+              prepTimeMinutes: 25,
+              servings: dto.servings || 1,
+              calories: 450,
+              proteins: 35,
+              fats: 12,
+              carbs: 40,
+              difficulty: 'easy|medium|hard',
+              ingredients: [{ name: 'Ingredient Name', amount: 200, unit: 'g' }],
+              unusedIngredients: ['ingredient not used'],
+              instructions: [
+                { step: 1, title: 'Step Title', text: 'Step detailed instructions...' },
+              ],
+              tags: ['tag1', 'tag2'],
+            },
+          ],
         },
         null,
         2,
@@ -166,6 +216,11 @@ export class GeminiService {
 
     lines.push('');
     lines.push('RULES:');
+    lines.push(
+      '- Generate exactly 3 different recipes. Each should be a different cuisine or cooking style.',
+    );
+    lines.push('- Each recipe must have unique, specific instructions (not generic).');
+    lines.push('- Do not repeat the same recipe with minor variations.');
     lines.push(
       '- Every ingredient mentioned in instructions MUST appear in the ingredients list with an amount and unit.',
     );
@@ -216,7 +271,7 @@ export class GeminiService {
 
   private async generateWithGemini(dto: GenerateRecipeDto): Promise<any> {
     const response = await this.ai!.models.generateContent({
-      model: 'gemini-2.0-flash',
+      model: 'gemini-3.8-flash',
       contents: this.buildPrompt(dto),
       config: {
         responseMimeType: 'application/json',

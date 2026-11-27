@@ -10,33 +10,37 @@ export class RecipesService {
     private readonly geminiService: GeminiService,
   ) {}
 
-  // 1. Generate new recipe via Gemini AI and store in PostgreSQL
+  // 1. Generate new recipes via Gemini AI and store in PostgreSQL
   async generate(dto: GenerateRecipeDto) {
-    const aiRecipe = await this.geminiService.generateRecipe(dto);
+    const aiRecipes = await this.geminiService.generateRecipe(dto);
 
-    const recipe = await this.prisma.recipe.create({
-      data: {
-        title: aiRecipe.title,
-        description: aiRecipe.description,
-        imageData: aiRecipe.imageData ?? null,
-        ingredients: aiRecipe.ingredients,
-        instructions: aiRecipe.instructions,
-        dietType: dto.dietType,
-        category: aiRecipe.category ?? dto.category ?? null,
-        cuisine: aiRecipe.cuisine ?? dto.cuisine ?? null,
-        tags: aiRecipe.tags ?? [],
-        unusedIngredients: aiRecipe.unusedIngredients ?? [],
-        source: aiRecipe.source ?? null,
-        difficulty: aiRecipe.difficulty ?? null,
-        calories: aiRecipe.calories,
-        proteins: aiRecipe.proteins,
-        fats: aiRecipe.fats,
-        carbs: aiRecipe.carbs,
-        prepTimeMinutes: aiRecipe.prepTimeMinutes,
-      },
-    });
+    const saved: any[] = [];
+    for (const aiRecipe of aiRecipes) {
+      const recipe = await this.prisma.recipe.create({
+        data: {
+          title: aiRecipe.title,
+          description: aiRecipe.description,
+          imageData: aiRecipe.imageData ?? null,
+          ingredients: aiRecipe.ingredients,
+          instructions: aiRecipe.instructions,
+          dietType: dto.dietType,
+          category: aiRecipe.category ?? dto.category ?? null,
+          cuisine: aiRecipe.cuisine ?? dto.cuisine ?? null,
+          tags: aiRecipe.tags ?? [],
+          unusedIngredients: aiRecipe.unusedIngredients ?? [],
+          source: aiRecipe.source ?? null,
+          difficulty: aiRecipe.difficulty ?? null,
+          calories: aiRecipe.calories,
+          proteins: aiRecipe.proteins,
+          fats: aiRecipe.fats,
+          carbs: aiRecipe.carbs,
+          prepTimeMinutes: aiRecipe.prepTimeMinutes,
+        },
+      });
+      saved.push(recipe);
+    }
 
-    return recipe;
+    return saved;
   }
 
   // 2. Get single recipe details by ID
