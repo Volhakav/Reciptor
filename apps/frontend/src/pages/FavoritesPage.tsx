@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { computeMatch } from '../lib/matchScore';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { ArrowRight, Bookmark, ChefHat, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
@@ -32,6 +33,7 @@ export const FavoritesPage: React.FC = () => {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
+  const [pantryNames, setPantryNames] = useState<string[]>([]);
 
   const navigate = useNavigate();
   const limit = 6;
@@ -39,6 +41,16 @@ export const FavoritesPage: React.FC = () => {
   useEffect(() => {
     fetchFavorites(page);
   }, [page]);
+
+  useEffect(() => {
+    api
+      .get('/pantry')
+      .then((res) => {
+        const names = (res.data || []).map((i: any) => i.product?.name).filter(Boolean);
+        setPantryNames(names);
+      })
+      .catch(() => {});
+  }, []);
 
   const fetchFavorites = async (currentPage: number) => {
     try {
@@ -167,6 +179,37 @@ export const FavoritesPage: React.FC = () => {
                       <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-relaxed text-muted">
                         {recipe.description}
                       </p>
+
+                      {pantryNames.length > 0 &&
+                        recipe.ingredients &&
+                        recipe.ingredients.length > 0 &&
+                        (() => {
+                          const m = computeMatch(recipe.ingredients, pantryNames);
+                          return (
+                            <div className="mt-3">
+                              <div className="flex items-center justify-between text-[10.5px] font-semibold">
+                                <span className="text-muted">Pantry match</span>
+                                <span
+                                  className={
+                                    m.percent >= 80
+                                      ? 'text-leaf-600'
+                                      : m.percent >= 50
+                                        ? 'text-brand-600'
+                                        : 'text-berry-600'
+                                  }
+                                >
+                                  {m.have}/{m.total} ({m.percent}%)
+                                </span>
+                              </div>
+                              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-canvas">
+                                <div
+                                  className={`h-full rounded-full transition-all ${m.percent >= 80 ? 'bg-leaf-500' : m.percent >= 50 ? 'bg-brand-500' : 'bg-berry-500'}`}
+                                  style={{ width: `${m.percent}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })()}
 
                       <div className="mt-4 grid grid-cols-4 gap-1.5 text-center">
                         {[
