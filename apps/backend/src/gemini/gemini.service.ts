@@ -352,21 +352,39 @@ export class GeminiService {
       if (photo) return photo;
     }
 
-    // 3. Fall back to TheMealDB (free, no key) — validate name similarity.
+    // 3. Fall back to TheMealDB (free, no key) - try each title word.
+    const titleWords = title
+      .toLowerCase()
+      .replace(/[^a-z\s]/g, ' ')
+      .split(/\s+/)
+      .filter(
+        (w) => w.length > 2 && !['with', 'and', 'the', 'for', 'easy', 'quick', 'mini'].includes(w),
+      );
+
+    for (const word of titleWords) {
+      try {
+        const meals = await this.mealDbSearch(word);
+        const best = this.findBestMealMatch(meals, title, 1);
+        if (best?.strMealThumb) {
+          const dataUrl = await this.downloadAsDataUrl(best.strMealThumb);
+          if (dataUrl) return dataUrl;
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    // 3b. Search by ingredients (stricter: require >= 2 matching words).
     const queries = this.buildPhotoQueries(recipe, dto);
     for (const query of queries) {
       try {
         const meals = await this.mealDbRequest(query, 4000);
         if (!meals || meals.length === 0) continue;
 
-        // Find a meal whose name is similar to the recipe title.
-        const bestMeal = this.findBestMealMatch(meals, title);
-        if (!bestMeal) continue;
+        const best = this.findBestMealMatch(meals, title, 2);
+        if (!best?.strMealThumb) continue;
 
-        const thumb: string | undefined = bestMeal?.strMealThumb;
-        if (!thumb) continue;
-
-        const dataUrl = await this.downloadAsDataUrl(thumb);
+        const dataUrl = await this.downloadAsDataUrl(best.strMealThumb);
         if (dataUrl) return dataUrl;
       } catch {
         // ignore and try the next query
@@ -454,7 +472,7 @@ export class GeminiService {
   }
 
   /** Finds the best matching meal from TheMealDB results by name similarity. */
-  private findBestMealMatch(meals: any[], title: string): any | null {
+  private findBestMealMatch(meals: any[], title: string, minScore = 2): any | null {
     if (!meals || meals.length === 0) return null;
     const titleWords = title
       .toLowerCase()
@@ -463,6 +481,9 @@ export class GeminiService {
       .filter((w) => w.length > 2);
 
     if (titleWords.length === 0) return meals[0];
+
+    // If title has few words, lower the threshold.
+    const threshold = titleWords.length <= 2 ? 1 : minScore;
 
     let best: any = null;
     let bestScore = 0;
@@ -478,8 +499,8 @@ export class GeminiService {
       }
     }
 
-    // Only accept if at least one word matches (avoid random picks).
-    return bestScore > 0 ? best : null;
+    // Only accept if score meets threshold (avoid random picks).
+    return bestScore >= threshold ? best : null;
   }
 
   /** HTTP GET with Authorization header (for Pexels). */
@@ -497,6 +518,14 @@ export class GeminiService {
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  private async mealDbSearch(query: string): Promise<any[]> {
+    const url = `https://www.themealdb.com/api/json/v1/1/search.php?s=${encodeURIComponent(query)}`;
+    const response = await this.httpGet(url, 4000);
+    if (!response.ok) return [];
+    const json: any = await response.json();
+    return Array.isArray(json?.meals) ? json.meals : [];
   }
 
   private buildPhotoQueries(recipe: any, dto: GenerateRecipeDto): string[] {
