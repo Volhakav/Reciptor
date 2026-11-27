@@ -53,6 +53,7 @@ export const HistoryPage: React.FC = () => {
   // filters
   const [showFilters, setShowFilters] = useState(false);
   const [filterCategory, setFilterCategory] = useState('');
+  const [filterTags, setFilterTags] = useState<string[]>([]);
   const [filterDifficulty, setFilterDifficulty] = useState<string[]>([]);
   const [filterMaxTime, setFilterMaxTime] = useState('');
   const [filterMinMatch, setFilterMinMatch] = useState(0);
@@ -106,9 +107,16 @@ export const HistoryPage: React.FC = () => {
     setFilterDifficulty((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]));
   };
 
+  const toggleTag = (tag: string) => {
+    setFilterTags((prev) => (prev.includes(tag) ? prev.filter((x) => x !== tag) : [...prev, tag]));
+  };
+
+  const allTags = Array.from(new Set(recipes.flatMap((r) => r.tags || [])));
+
   // apply filters + sort
   const filtered = recipes.filter((r) => {
     if (filterCategory && r.category !== filterCategory) return false;
+    if (filterTags.length > 0 && !filterTags.some((t) => (r.tags || []).includes(t))) return false;
     if (filterDifficulty.length > 0 && !filterDifficulty.includes(r.difficulty || '')) return false;
     if (filterMaxTime && r.prepTimeMinutes > Number(filterMaxTime)) return false;
     if (filterMinMatch > 0 && matchOf(r).percent < filterMinMatch) return false;
@@ -134,10 +142,15 @@ export const HistoryPage: React.FC = () => {
     percent >= 80 ? 'text-leaf-600' : percent >= 50 ? 'text-brand-600' : 'text-berry-600';
 
   const hasActiveFilters =
-    filterCategory || filterDifficulty.length > 0 || filterMaxTime || filterMinMatch > 0;
+    filterCategory ||
+    filterTags.length > 0 ||
+    filterDifficulty.length > 0 ||
+    filterMaxTime ||
+    filterMinMatch > 0;
 
   const clearFilters = () => {
     setFilterCategory('');
+    setFilterTags([]);
     setFilterDifficulty([]);
     setFilterMaxTime('');
     setFilterMinMatch(0);
@@ -251,7 +264,30 @@ export const HistoryPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Max time */}
+              {/* Tags */}
+              {allTags.length > 0 && (
+                <div className="sm:col-span-2 lg:col-span-4">
+                  <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
+                    Tags
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {allTags.map((tag) => (
+                      <button
+                        key={tag}
+                        onClick={() => toggleTag(tag)}
+                        className={cn(
+                          'rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors',
+                          filterTags.includes(tag)
+                            ? 'bg-brand-500 text-white'
+                            : 'bg-canvas text-muted ring-1 ring-line hover:bg-canvas-2',
+                        )}
+                      >
+                        #{tag}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
                   Max time (min)
@@ -374,6 +410,11 @@ export const HistoryPage: React.FC = () => {
                           <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-brand-700 shadow-xs">
                             {recipe.dietType.replace('_', ' ')}
                           </span>
+                          {recipe.category && (
+                            <span className="absolute right-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-ink shadow-xs">
+                              {recipe.category}
+                            </span>
+                          )}
                           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 to-transparent" />
                         </div>
                       ) : (
@@ -389,6 +430,19 @@ export const HistoryPage: React.FC = () => {
                         <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-relaxed text-muted">
                           {recipe.description}
                         </p>
+
+                        {recipe.tags && recipe.tags.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1">
+                            {recipe.tags.slice(0, 3).map((tag) => (
+                              <span
+                                key={tag}
+                                className="rounded-full bg-canvas px-2 py-0.5 text-[9.5px] font-semibold text-muted ring-1 ring-line"
+                              >
+                                #{tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
 
                         {/* Match score */}
                         {pantryNames.length > 0 && match.total > 0 && (
