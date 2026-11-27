@@ -361,17 +361,29 @@ export class GeminiService {
         (w) => w.length > 2 && !['with', 'and', 'the', 'for', 'easy', 'quick', 'mini'].includes(w),
       );
 
+    // Collect all meals from title searches, then pick best match.
+    const allMeals: any[] = [];
     for (const word of titleWords) {
       try {
         const meals = await this.mealDbSearch(word);
-        const best = this.findBestMealMatch(meals, title, 1);
-        if (best?.strMealThumb) {
-          const dataUrl = await this.downloadAsDataUrl(best.strMealThumb);
-          if (dataUrl) return dataUrl;
-        }
+        if (meals) allMeals.push(...meals);
       } catch {
         // ignore
       }
+    }
+    // Deduplicate by idMeal.
+    const seen = new Set<string>();
+    const uniqueMeals = allMeals.filter((m) => {
+      const id = String(m?.idMeal || '');
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+
+    const bestTitleMatch = this.findBestMealMatch(uniqueMeals, title, 1);
+    if (bestTitleMatch?.strMealThumb) {
+      const dataUrl = await this.downloadAsDataUrl(bestTitleMatch.strMealThumb);
+      if (dataUrl) return dataUrl;
     }
 
     // 3b. Search by ingredients (stricter: require >= 2 matching words).
@@ -491,7 +503,7 @@ export class GeminiService {
       const mealName = String(meal?.strMeal || '').toLowerCase();
       let score = 0;
       for (const w of titleWords) {
-        if (mealName.includes(w)) score++;
+        if (mealName.includes(w)) score += w.length;
       }
       if (score > bestScore) {
         bestScore = score;
