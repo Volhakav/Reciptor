@@ -20,7 +20,16 @@ interface SavedRecipeItem {
     difficulty?: 'easy' | 'medium' | 'hard';
     dietType: string;
     category?: string;
-    tags?: string[];
+    tags?:
+      | {
+          diet?: string[];
+          time?: string;
+          difficulty?: string;
+          cuisine?: string;
+          occasion?: string;
+          season?: string;
+        }
+      | string[];
     ingredients: Array<{ name: string; amount: number; unit: string }>;
     instructions: Array<{ step: number; title: string; text: string }>;
   };
@@ -40,7 +49,20 @@ export const FavoritesPage: React.FC = () => {
   const [filterCategory, setFilterCategory] = useState('');
   const [filterTags, setFilterTags] = useState<string[]>([]);
 
-  const allTags = Array.from(new Set(favorites.flatMap(({ recipe }) => recipe.tags || [])));
+  const allTags = Array.from(
+    new Set(
+      favorites.flatMap(({ recipe }) => {
+        if (Array.isArray(recipe.tags)) return recipe.tags;
+        if (recipe.tags && typeof recipe.tags === 'object') {
+          const t = recipe.tags as any;
+          return [...(t.diet || []), t.time, t.difficulty, t.cuisine, t.occasion, t.season]
+            .filter(Boolean)
+            .filter((x: string) => x !== 'all');
+        }
+        return [];
+      }),
+    ),
+  );
 
   const toggleTag = (tag: string) => {
     setFilterTags((prev) => (prev.includes(tag) ? prev.filter((x) => x !== tag) : [...prev, tag]));
@@ -52,8 +74,20 @@ export const FavoritesPage: React.FC = () => {
   // apply filter + sort
   const filtered = favorites.filter(({ recipe }) => {
     if (filterCategory && recipe.category !== filterCategory) return false;
-    if (filterTags.length > 0 && !filterTags.some((t) => (recipe.tags || []).includes(t)))
-      return false;
+    if (filterTags.length > 0) {
+      const tagList: string[] = [];
+      if (Array.isArray(recipe.tags)) tagList.push(...recipe.tags);
+      else if (recipe.tags && typeof recipe.tags === 'object') {
+        const t = recipe.tags as any;
+        if (Array.isArray(t.diet)) tagList.push(...t.diet);
+        if (t.time) tagList.push(t.time);
+        if (t.difficulty) tagList.push(t.difficulty);
+        if (t.cuisine) tagList.push(t.cuisine);
+        if (t.occasion) tagList.push(t.occasion);
+        if (t.season && t.season !== 'all') tagList.push(t.season);
+      }
+      if (!filterTags.some((t) => tagList.includes(t))) return false;
+    }
     return true;
   });
 
@@ -271,18 +305,34 @@ export const FavoritesPage: React.FC = () => {
                         {recipe.description}
                       </p>
 
-                      {recipe.tags && recipe.tags.length > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-1">
-                          {recipe.tags.slice(0, 3).map((tag) => (
-                            <span
-                              key={tag}
-                              className="rounded-full bg-canvas px-2 py-0.5 text-[9.5px] font-semibold text-muted ring-1 ring-line"
-                            >
-                              #{tag}
-                            </span>
-                          ))}
-                        </div>
-                      )}
+                      {recipe.tags &&
+                        (() => {
+                          const tagList: string[] = [];
+                          if (Array.isArray(recipe.tags)) {
+                            tagList.push(...recipe.tags);
+                          } else {
+                            const t = recipe.tags as any;
+                            if (Array.isArray(t.diet)) tagList.push(...t.diet);
+                            if (t.time) tagList.push(t.time);
+                            if (t.difficulty) tagList.push(t.difficulty);
+                            if (t.cuisine) tagList.push(t.cuisine);
+                            if (t.occasion) tagList.push(t.occasion);
+                            if (t.season && t.season !== 'all') tagList.push(t.season);
+                          }
+                          if (tagList.length === 0) return null;
+                          return (
+                            <div className="mt-2 flex flex-wrap gap-1">
+                              {tagList.slice(0, 3).map((tag) => (
+                                <span
+                                  key={tag}
+                                  className="rounded-full bg-canvas px-2 py-0.5 text-[9.5px] font-semibold text-muted ring-1 ring-line"
+                                >
+                                  #{tag}
+                                </span>
+                              ))}
+                            </div>
+                          );
+                        })()}
 
                       {pantryNames.length > 0 &&
                         recipe.ingredients &&

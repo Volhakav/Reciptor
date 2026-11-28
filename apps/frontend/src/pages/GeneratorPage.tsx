@@ -33,7 +33,16 @@ interface RecipeResult {
   carbs: number;
   category?: string;
   cuisine?: string;
-  tags?: string[];
+  tags?:
+    | {
+        diet?: string[];
+        time?: string;
+        difficulty?: string;
+        cuisine?: string;
+        occasion?: string;
+        season?: string;
+      }
+    | string[];
   difficulty?: 'easy' | 'medium' | 'hard';
   unusedIngredients?: string[];
   ingredients: Array<{ name: string; amount: number; unit: string; inPantry?: boolean }>;
@@ -778,18 +787,34 @@ export const GeneratorPage: React.FC = () => {
                           </p>
                         )}
 
-                        {recipe.tags && recipe.tags.length > 0 && (
-                          <div className="mt-3 flex flex-wrap gap-1.5">
-                            {recipe.tags.map((tag) => (
-                              <span
-                                key={tag}
-                                className="rounded-full bg-canvas px-2.5 py-0.5 text-[10.5px] font-semibold text-muted ring-1 ring-line"
-                              >
-                                #{tag}
-                              </span>
-                            ))}
-                          </div>
-                        )}
+                        {recipe.tags &&
+                          (() => {
+                            const tagList: string[] = [];
+                            if (Array.isArray(recipe.tags)) {
+                              tagList.push(...recipe.tags);
+                            } else {
+                              const t = recipe.tags as any;
+                              if (Array.isArray(t.diet)) tagList.push(...t.diet);
+                              if (t.time) tagList.push(t.time);
+                              if (t.difficulty) tagList.push(t.difficulty);
+                              if (t.cuisine) tagList.push(t.cuisine);
+                              if (t.occasion) tagList.push(t.occasion);
+                              if (t.season && t.season !== 'all') tagList.push(t.season);
+                            }
+                            if (tagList.length === 0) return null;
+                            return (
+                              <div className="mt-3 flex flex-wrap gap-1.5">
+                                {tagList.slice(0, 8).map((tag) => (
+                                  <span
+                                    key={tag}
+                                    className="rounded-full bg-canvas px-2.5 py-0.5 text-[10.5px] font-semibold text-muted ring-1 ring-line"
+                                  >
+                                    #{tag}
+                                  </span>
+                                ))}
+                              </div>
+                            );
+                          })()}
 
                         <h3 className="mb-2.5 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-muted">
                           <span className="text-base">🍳</span> Instructions

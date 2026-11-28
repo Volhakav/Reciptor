@@ -8,23 +8,60 @@ export enum DietType {
   VEGAN = 'vegan',
   VEGETARIAN = 'vegetarian',
   GLUTEN_FREE = 'gluten_free',
+  LACTOSE_FREE = 'lactose_free',
 }
 
 export enum RecipeCategory {
   BREAKFAST = 'breakfast',
-  LUNCH = 'lunch',
-  DINNER = 'dinner',
-  SNACK = 'snack',
-  DESSERT = 'dessert',
+  APPETIZER = 'appetizer',
   SOUP = 'soup',
   SALAD = 'salad',
+  MAIN_MEAT = 'main_meat',
+  MAIN_FISH = 'main_fish',
+  MAIN_VEGAN = 'main_vegan',
+  PASTA = 'pasta',
   SIDE = 'side',
+  SAUCE = 'sauce',
+  BREAD = 'bread',
+  DESSERT = 'dessert',
+  DRINK = 'drink',
+  KIDS = 'kids',
+  PRESERVES = 'preserves',
+  SNACK = 'snack',
 }
 
 export enum Difficulty {
   EASY = 'easy',
   MEDIUM = 'medium',
   HARD = 'hard',
+}
+
+export enum Cuisine {
+  POLISH = 'polish',
+  ITALIAN = 'italian',
+  ASIAN = 'asian',
+  MEXICAN = 'mexican',
+  FRENCH = 'french',
+  INDIAN = 'indian',
+  MEDITERRANEAN = 'mediterranean',
+  AMERICAN = 'american',
+  OTHER = 'other',
+}
+
+export enum Occasion {
+  QUICK_DINNER = 'quick_dinner',
+  PARTY = 'party',
+  HOLIDAY = 'holiday',
+  WEEKEND = 'weekend',
+  EVERYDAY = 'everyday',
+}
+
+export enum Season {
+  SPRING = 'spring',
+  SUMMER = 'summer',
+  AUTUMN = 'autumn',
+  WINTER = 'winter',
+  ALL = 'all',
 }
 
 export class GenerateRecipeDto {
@@ -53,7 +90,7 @@ export class GenerateRecipeDto {
   maxTimeMinutes?: number;
 
   @IsOptional()
-  @IsString()
+  @IsEnum(Cuisine)
   cuisine?: string;
 
   @IsOptional()

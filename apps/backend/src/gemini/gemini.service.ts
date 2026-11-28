@@ -108,14 +108,60 @@ export class GeminiService {
       recipe.prepTimeMinutes = dto.maxTimeMinutes;
     }
     if (!Array.isArray(recipe.unusedIngredients)) recipe.unusedIngredients = [];
-    if (!Array.isArray(recipe.tags)) recipe.tags = [];
-    if (!recipe.category) recipe.category = dto.category || 'dinner';
+    if (!recipe.tags || typeof recipe.tags !== 'object' || Array.isArray(recipe.tags)) {
+      recipe.tags = {
+        diet: [],
+        time: 'under_30',
+        difficulty: recipe.difficulty || 'easy',
+        cuisine: recipe.cuisine || 'other',
+        occasion: 'everyday',
+        season: 'all',
+      };
+    }
+    if (!Array.isArray(recipe.tags.diet)) recipe.tags.diet = [];
+    if (!recipe.tags.time) recipe.tags.time = 'under_30';
+    if (!recipe.tags.difficulty) recipe.tags.difficulty = recipe.difficulty || 'easy';
+    if (!recipe.tags.cuisine) recipe.tags.cuisine = recipe.cuisine || 'other';
+    if (!recipe.tags.occasion) recipe.tags.occasion = 'everyday';
+    if (!recipe.tags.season) recipe.tags.season = 'all';
+    const validCategories = [
+      'breakfast',
+      'appetizer',
+      'soup',
+      'salad',
+      'main_meat',
+      'main_fish',
+      'main_vegan',
+      'pasta',
+      'side',
+      'sauce',
+      'bread',
+      'dessert',
+      'drink',
+      'kids',
+      'preserves',
+      'snack',
+    ];
+    if (!validCategories.includes(recipe.category)) recipe.category = dto.category || 'main_meat';
     if (!recipe.difficulty || !['easy', 'medium', 'hard'].includes(recipe.difficulty))
-      recipe.difficulty = 'easy';
+      if (!recipe.difficulty || !['easy', 'medium', 'hard'].includes(recipe.difficulty))
+        recipe.difficulty = 'easy';
+
+    const validCuisines = [
+      'polish',
+      'italian',
+      'asian',
+      'mexican',
+      'french',
+      'indian',
+      'mediterranean',
+      'american',
+      'other',
+    ];
+    if (!validCuisines.includes(recipe.cuisine)) recipe.cuisine = dto.cuisine || 'other';
+
     if (!recipe.servings) recipe.servings = dto.servings || 1;
     if (!recipe.description) recipe.description = '';
-    if (!recipe.difficulty || !['easy', 'medium', 'hard'].includes(recipe.difficulty))
-      recipe.difficulty = 'easy';
   }
 
   private async tryGenerateWithRetry(
@@ -205,7 +251,14 @@ export class GeminiService {
               instructions: [
                 { step: 1, title: 'Step Title', text: 'Step detailed instructions...' },
               ],
-              tags: ['tag1', 'tag2'],
+              tags: {
+                diet: ['vegetarian', 'vegan', 'gluten_free', 'lactose_free'],
+                time: 'under_15|under_30|under_60|over_60',
+                difficulty: 'easy|medium|hard',
+                cuisine: 'polish|italian|asian|mexican|french|indian|mediterranean|american|other',
+                occasion: 'quick_dinner|party|holiday|weekend|everyday',
+                season: 'spring|summer|autumn|winter|all',
+              },
             },
           ],
         },
@@ -232,6 +285,13 @@ export class GeminiService {
     lines.push(
       '- Make instructions specific and varied: include times, temperatures, and techniques.',
       '- difficulty: easy (≤30 min, simple techniques), medium (30-60 min), hard (>60 min or advanced techniques).',
+      '- category MUST be one of: breakfast, appetizer, soup, salad, main_meat, main_fish, main_vegan, pasta, side, sauce, bread, dessert, drink, kids, preserves, snack.',
+      '- cuisine MUST be one of: polish, italian, asian, mexican, french, indian, mediterranean, american, other.',
+      '- tags MUST use only the listed enum values for each dimension (diet, time, difficulty, cuisine, occasion, season).',
+      '- tags.time: choose based on prepTimeMinutes (under_15 if ≤15, under_30 if ≤30, under_60 if ≤60, over_60 if >60).',
+      '- tags.difficulty must match the difficulty field.',
+      '- tags.cuisine must match the cuisine field.',
+      '- tags.diet: list applicable diets (vegetarian, vegan, gluten_free, lactose_free) or empty array.',
     );
     lines.push(
       '- Do not use generic steps like "Prep Ingredients" / "Cook & Season" / "Plate & Serve".',

@@ -28,7 +28,16 @@ interface HistoryRecipe {
   difficulty?: 'easy' | 'medium' | 'hard';
   dietType: string;
   category?: string;
-  tags?: string[];
+  tags?:
+    | {
+        diet?: string[];
+        time?: string;
+        difficulty?: string;
+        cuisine?: string;
+        occasion?: string;
+        season?: string;
+      }
+    | string[];
   createdAt: string;
   ingredients?: Array<{ name: string; amount: number; unit: string }>;
 }
@@ -111,12 +120,38 @@ export const HistoryPage: React.FC = () => {
     setFilterTags((prev) => (prev.includes(tag) ? prev.filter((x) => x !== tag) : [...prev, tag]));
   };
 
-  const allTags = Array.from(new Set(recipes.flatMap((r) => r.tags || [])));
+  const allTags = Array.from(
+    new Set(
+      recipes.flatMap((r) => {
+        if (Array.isArray(r.tags)) return r.tags;
+        if (r.tags && typeof r.tags === 'object') {
+          const t = r.tags as any;
+          return [...(t.diet || []), t.time, t.difficulty, t.cuisine, t.occasion, t.season]
+            .filter(Boolean)
+            .filter((x: string) => x !== 'all');
+        }
+        return [];
+      }),
+    ),
+  );
 
   // apply filters + sort
   const filtered = recipes.filter((r) => {
     if (filterCategory && r.category !== filterCategory) return false;
-    if (filterTags.length > 0 && !filterTags.some((t) => (r.tags || []).includes(t))) return false;
+    if (filterTags.length > 0) {
+      const tagList: string[] = [];
+      if (Array.isArray(r.tags)) tagList.push(...r.tags);
+      else if (r.tags && typeof r.tags === 'object') {
+        const t = r.tags as any;
+        if (Array.isArray(t.diet)) tagList.push(...t.diet);
+        if (t.time) tagList.push(t.time);
+        if (t.difficulty) tagList.push(t.difficulty);
+        if (t.cuisine) tagList.push(t.cuisine);
+        if (t.occasion) tagList.push(t.occasion);
+        if (t.season && t.season !== 'all') tagList.push(t.season);
+      }
+      if (!filterTags.some((t) => tagList.includes(t))) return false;
+    }
     if (filterDifficulty.length > 0 && !filterDifficulty.includes(r.difficulty || '')) return false;
     if (filterMaxTime && r.prepTimeMinutes > Number(filterMaxTime)) return false;
     if (filterMinMatch > 0 && matchOf(r).percent < filterMinMatch) return false;
@@ -431,18 +466,34 @@ export const HistoryPage: React.FC = () => {
                           {recipe.description}
                         </p>
 
-                        {recipe.tags && recipe.tags.length > 0 && (
-                          <div className="mt-2 flex flex-wrap gap-1">
-                            {recipe.tags.slice(0, 3).map((tag) => (
-                              <span
-                                key={tag}
-                                className="rounded-full bg-canvas px-2 py-0.5 text-[9.5px] font-semibold text-muted ring-1 ring-line"
-                              >
-                                #{tag}
-                              </span>
-                            ))}
-                          </div>
-                        )}
+                        {recipe.tags &&
+                          (() => {
+                            const tagList: string[] = [];
+                            if (Array.isArray(recipe.tags)) {
+                              tagList.push(...recipe.tags);
+                            } else {
+                              const t = recipe.tags as any;
+                              if (Array.isArray(t.diet)) tagList.push(...t.diet);
+                              if (t.time) tagList.push(t.time);
+                              if (t.difficulty) tagList.push(t.difficulty);
+                              if (t.cuisine) tagList.push(t.cuisine);
+                              if (t.occasion) tagList.push(t.occasion);
+                              if (t.season && t.season !== 'all') tagList.push(t.season);
+                            }
+                            if (tagList.length === 0) return null;
+                            return (
+                              <div className="mt-2 flex flex-wrap gap-1">
+                                {tagList.slice(0, 3).map((tag) => (
+                                  <span
+                                    key={tag}
+                                    className="rounded-full bg-canvas px-2 py-0.5 text-[9.5px] font-semibold text-muted ring-1 ring-line"
+                                  >
+                                    #{tag}
+                                  </span>
+                                ))}
+                              </div>
+                            );
+                          })()}
 
                         {/* Match score */}
                         {pantryNames.length > 0 && match.total > 0 && (
