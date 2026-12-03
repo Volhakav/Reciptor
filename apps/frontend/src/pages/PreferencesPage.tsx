@@ -5,30 +5,30 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Field';
 
 const DIET_OPTIONS = [
-  { value: 'weight_loss', label: 'Redukcja wagi' },
-  { value: 'weight_gain', label: 'Przyrost masy' },
+  { value: 'weight_loss', label: 'Weight Loss' },
+  { value: 'weight_gain', label: 'Muscle Gain' },
   { value: 'keto', label: 'Keto' },
-  { value: 'balanced', label: 'Zrównoważona' },
-  { value: 'vegan', label: 'Wegeńska' },
-  { value: 'vegetarian', label: 'Wegetariańska' },
-  { value: 'gluten_free', label: 'Bezglutenowa' },
-  { value: 'lactose_free', label: 'Bez laktozy' },
+  { value: 'balanced', label: 'Balanced' },
+  { value: 'vegan', label: 'Vegan' },
+  { value: 'vegetarian', label: 'Vegetarian' },
+  { value: 'gluten_free', label: 'Gluten-Free' },
+  { value: 'lactose_free', label: 'Lactose-Free' },
 ];
 
 const ALLERGEN_OPTIONS = [
   'gluten',
-  'laktoza',
-  'orzechy',
-  'jaja',
-  'ryby',
-  'owoce morza',
-  'soja',
-  'seler',
-  'gorczyca',
-  'sezam',
-  'dwutlenek siarki',
-  'lupina',
-  'mięczaki',
+  'lactose',
+  'nuts',
+  'eggs',
+  'fish',
+  'shellfish',
+  'soy',
+  'celery',
+  'mustard',
+  'sesame',
+  'sulfites',
+  'lupin',
+  'molluscs',
 ];
 
 interface Preferences {
@@ -160,10 +160,10 @@ export const PreferencesPage: React.FC = () => {
           </span>
           <div>
             <h1 className="font-display text-2xl leading-tight text-ink sm:text-3xl">
-              Preferencje użytkownika
+              User Preferences
             </h1>
             <p className="mt-0.5 text-[13px] text-muted">
-              Zapisz swoje preferencje, aby były automatycznie stosowane przy generowaniu przepisów.
+              Save your preferences to be automatically applied when generating recipes.
             </p>
           </div>
         </div>
@@ -182,14 +182,14 @@ export const PreferencesPage: React.FC = () => {
           {/* Diet */}
           <div className="space-y-2">
             <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
-              Dieta (domyślna)
+              Default Diet
             </p>
             <select
               value={draftDiet}
               onChange={(e) => setDraftDiet(e.target.value)}
               className="h-11 w-full rounded-xl border border-line-strong bg-white px-3.5 text-sm text-ink focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
             >
-              <option value="">Nie wybrano</option>
+              <option value="">Not selected</option>
               {DIET_OPTIONS.map((d) => (
                 <option key={d.value} value={d.value}>
                   {d.label}
@@ -201,7 +201,7 @@ export const PreferencesPage: React.FC = () => {
           {/* Allergens */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted">Alergeny</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted">Allergens</p>
             </div>
             <div className="flex flex-wrap gap-2">
               {ALLERGEN_OPTIONS.map((a) => (
@@ -224,7 +224,7 @@ export const PreferencesPage: React.FC = () => {
                 type="text"
                 value={draftAllergen}
                 onChange={(e) => setDraftAllergen(e.target.value)}
-                placeholder="Dodaj własny alergen…"
+                placeholder="Add custom allergen…"
                 className="flex-1 h-10 rounded-xl border border-line-strong bg-white px-3 text-sm text-ink focus:border-brand-400 focus:outline-none"
               />
               <Button type="button" size="sm" onClick={addDraftAllergen}>
@@ -232,14 +232,14 @@ export const PreferencesPage: React.FC = () => {
               </Button>
             </div>
             {prefs.allergens.length > 0 && (
-              <p className="text-[11px] text-muted">Aktywne: {prefs.allergens.join(', ')}</p>
+              <p className="text-[11px] text-muted">Active: {prefs.allergens.join(', ')}</p>
             )}
           </div>
 
           {/* Excluded ingredients */}
           <div className="space-y-2">
             <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
-              Wykluczone składniki
+              Excluded Ingredients
             </p>
             <div className="flex flex-wrap gap-2">
               {prefs.excludedIngredients.map((ing) => (
@@ -258,7 +258,7 @@ export const PreferencesPage: React.FC = () => {
                 type="text"
                 value={draftExcluded}
                 onChange={(e) => setDraftExcluded(e.target.value)}
-                placeholder="np. orzechy, koper, cebula…"
+                placeholder="e.g. nuts, dill, onion…"
                 className="flex-1 h-10 rounded-xl border border-line-strong bg-white px-3 text-sm text-ink focus:border-brand-400 focus:outline-none"
               />
               <Button type="button" size="sm" onClick={addDraftExcluded}>
@@ -270,7 +270,7 @@ export const PreferencesPage: React.FC = () => {
           {/* Preferred cuisines */}
           <div className="space-y-2">
             <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
-              Preferowane kuchnie
+              Preferred Cuisines
             </p>
             <div className="flex flex-wrap gap-2">
               {[
@@ -302,7 +302,7 @@ export const PreferencesPage: React.FC = () => {
                 type="text"
                 value={draftCuisine}
                 onChange={(e) => setDraftCuisine(e.target.value)}
-                placeholder="Dodaj kuchnię…"
+                placeholder="Add cuisine…"
                 className="flex-1 h-10 rounded-xl border border-line-strong bg-white px-3 text-sm text-ink focus:border-brand-400 focus:outline-none"
               />
               <Button type="button" size="sm" onClick={addDraftCuisine}>
@@ -312,13 +312,13 @@ export const PreferencesPage: React.FC = () => {
           </div>
 
           <Button type="submit" loading={saving} className="w-full">
-            Zapisz preferencje
+            Save Preferences
           </Button>
         </form>
 
         <p className="mt-4 text-[12px] text-muted">
-          Preferencje są automatycznie używane przy każdym generowaniu przepisu — dieta, alergeny i
-          wykluczone składniki nie muszą być wybierane ponownie.
+          Preferences are automatically applied when generating recipes — diet, allergens and
+          excluded ingredients don't need to be selected again.
         </p>
       </div>
     </div>

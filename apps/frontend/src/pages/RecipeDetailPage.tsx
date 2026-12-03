@@ -220,7 +220,7 @@ export const RecipeDetailPage: React.FC = () => {
               {/* Servings selector with recalculation */}
               <div className="mt-6 flex items-center justify-between gap-3">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                  Porcje
+                  Servings
                 </span>
                 <div className="flex items-center gap-1 rounded-xl border border-line-strong bg-white px-1">
                   <Button
@@ -238,7 +238,7 @@ export const RecipeDetailPage: React.FC = () => {
                 </div>
                 {baseServings !== servings && (
                   <span className="text-xs text-brand-600 font-medium">
-                    Przeliczono z {baseServings}
+                    Recalculated from {baseServings}
                   </span>
                 )}
               </div>
@@ -292,7 +292,7 @@ export const RecipeDetailPage: React.FC = () => {
               <div className="mt-8 grid gap-7 md:grid-cols-[minmax(0,0.85fr)_1.15fr]">
                 <section>
                   <h2 className="mb-3 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-muted">
-                    <span className="text-base">🥗</span> Składniki
+                    <span className="text-base">🥗</span> Ingredients
                   </h2>
                   <ul className="divide-y divide-line rounded-2xl border border-line bg-canvas/60 px-4">
                     {recipe.ingredients.map((ing, idx) => {
@@ -333,7 +333,7 @@ export const RecipeDetailPage: React.FC = () => {
 
                 <section>
                   <h2 className="mb-3 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-muted">
-                    <span className="text-base">🍳</span> Sposób przygotowania
+                    <span className="text-base">🍳</span> Instructions
                   </h2>
                   <ol className="space-y-3">
                     {recipe.instructions.map((step) => (
@@ -358,17 +358,17 @@ export const RecipeDetailPage: React.FC = () => {
               {totalTime > 0 && (
                 <div className="mt-4 flex items-center gap-2 rounded-xl border border-line-strong bg-brand-50 px-3 py-2 text-[11.5px] font-semibold text-brand-700">
                   <Clock className="h-4 w-4" />
-                  <span>Czas całkowity: {totalTime} min</span>
+                  <span>Total time: {totalTime} min</span>
                   {recipe.prepTimeMinutes && (
                     <>
                       <span className="mx-1 text-muted">•</span>
-                      <span>{recipe.prepTimeMinutes} min przygotowanie</span>
+                      <span>{recipe.prepTimeMinutes} min prep</span>
                     </>
                   )}
                   {recipe.cookTimeMinutes && (
                     <>
                       <span className="mx-1 text-muted">•</span>
-                      <span>{recipe.cookTimeMinutes} min gotowanie</span>
+                      <span>{recipe.cookTimeMinutes} min cook</span>
                     </>
                   )}
                 </div>

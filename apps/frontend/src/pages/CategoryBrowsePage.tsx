@@ -105,10 +105,10 @@ export const CategoryBrowsePage: React.FC = () => {
           </span>
           <div>
             <h1 className="font-display text-2xl leading-tight text-ink sm:text-3xl">
-              Przepisy po kategoriach
+              Recipes by Category
             </h1>
             <p className="mt-0.5 text-[13px] text-muted">
-              {totalRecipes} zapisanych przepisów w {categories.length} kategoriach
+              {totalRecipes} saved recipes in {categories.length} categories
             </p>
           </div>
         </div>
@@ -137,13 +137,12 @@ export const CategoryBrowsePage: React.FC = () => {
                         {cat.label}
                       </h3>
                       <span className="text-[11px] font-bold uppercase tracking-wide text-muted">
-                        {cat.recipes.length} przepis{'ów'}
-                        {cat.recipes.length === 1 ? '' : ''}
+                        {cat.recipes.length} recipes
                       </span>
                     </div>
                   </div>
                   <span className="text-[10px] font-bold text-muted">
-                    {isExpanded ? 'Zwiń' : 'Otwórz'}
+                    {isExpanded ? 'Collapse' : 'Open'}
                   </span>
                 </div>
 
@@ -174,7 +173,7 @@ export const CategoryBrowsePage: React.FC = () => {
                             navigate(`/favorites`);
                           }}
                         >
-                          Zobacz wszystkie ({cat.recipes.length})
+                          View all ({cat.recipes.length})
                         </Button>
                       </div>
                     )}
@@ -190,13 +189,13 @@ export const CategoryBrowsePage: React.FC = () => {
             <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-brand-50 to-sun-50 text-brand-500 ring-1 ring-brand-100">
               <ChefHat className="h-8 w-8" />
             </span>
-            <h2 className="mt-4 font-display text-xl text-ink">Brak zapisanych przepisów</h2>
+            <h2 className="mt-4 font-display text-xl text-ink">No saved recipes</h2>
             <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-muted">
-              Wygeneruj i zapisz pierwsze przepisy, aby pojawiły się tutaj w kategoriach.
+              Generate and save your first recipes to appear here in categories.
             </p>
             <Button className="mt-5" onClick={() => navigate('/')}>
               <ChefHat className="h-4 w-4 mr-2" />
-              Wygeneruj przepis
+              Generate Recipe
             </Button>
           </div>
         )}

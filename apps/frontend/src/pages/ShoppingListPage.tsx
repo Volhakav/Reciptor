@@ -127,17 +127,17 @@ export const ShoppingListPage: React.FC = () => {
             </span>
             <div>
               <h1 className="font-display text-2xl leading-tight text-ink sm:text-3xl">
-                Lista zakupów
+                Shopping List
               </h1>
               <p className="mt-0.5 text-[13px] text-muted">
-                {uncheckedCount} do kupienia · {items.length} w sumie
+                {uncheckedCount} to buy · {items.length} total
               </p>
             </div>
           </div>
 
           {items.length > 0 && (
             <Button variant="secondary" size="sm" onClick={clearList} className="text-[11px] px-3">
-              Wyczyść listę
+              Clear List
             </Button>
           )}
         </div>
@@ -155,14 +155,14 @@ export const ShoppingListPage: React.FC = () => {
             type="text"
             value={newItem}
             onChange={(e) => setNewItem(e.target.value)}
-            placeholder="Nazwa produktu…"
+            placeholder="Product name…"
             className="flex-1 h-11 rounded-xl border border-line-strong bg-white pl-3.5 pr-8 text-sm text-ink placeholder:text-muted/55 focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
           />
           <input
             type="number"
             value={newAmount}
             onChange={(e) => setNewAmount(e.target.value)}
-            placeholder="Ilość"
+            placeholder="Quantity"
             className="h-11 w-20 rounded-xl border border-line-strong bg-white px-3 text-sm text-ink focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
           />
           <select
@@ -170,7 +170,7 @@ export const ShoppingListPage: React.FC = () => {
             onChange={(e) => setNewUnit(e.target.value)}
             className="h-11 w-28 rounded-xl border border-line-strong bg-white px-3 text-sm text-ink focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
           >
-            <option value="">jednostka</option>
+            <option value="">unit</option>
             {UNITS.map((u) => (
               <option key={u} value={u}>
                 {u}
@@ -189,9 +189,9 @@ export const ShoppingListPage: React.FC = () => {
               <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-brand-50 to-sun-50 text-brand-500 ring-1 ring-brand-100">
                 <ShoppingCartIcon className="h-8 w-8" />
               </span>
-              <h2 className="mt-4 font-display text-xl text-ink">Lista jest pusta</h2>
+              <h2 className="mt-4 font-display text-xl text-ink">List is empty</h2>
               <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-muted">
-                Dodaj brakujące składniki z przepisu lub wpisz je ręcznie.
+                Add missing ingredients from a recipe or type them manually.
               </p>
             </div>
           ) : (
@@ -248,7 +248,7 @@ export const ShoppingListPage: React.FC = () => {
         </div>
 
         <p className="mt-4 text-[12px] text-muted">
-          Odznacz produkty po zakupach, usuń niepotrzebne lub wyczyść całą listę.
+          Uncheck items after shopping, remove unnecessary ones or clear the whole list.
         </p>
       </div>
     </div>
