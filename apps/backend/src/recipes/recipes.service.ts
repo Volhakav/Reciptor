@@ -2,16 +2,37 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { GeminiService } from '../gemini/gemini.service';
 import { GenerateRecipeDto } from './dto/generate-recipe.dto';
+import { PreferencesService } from '../preferences/preferences.service';
 
 @Injectable()
 export class RecipesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly geminiService: GeminiService,
+    private readonly preferencesService: PreferencesService,
   ) {}
 
   // 1. Generate new recipes via Gemini AI and store in PostgreSQL
   async generate(dto: GenerateRecipeDto, userId?: string) {
+    // Apply user preferences automatically when userId is provided
+    if (userId) {
+      const prefs = await this.preferencesService.getOrCreate(userId);
+
+      if (!dto.dietType && prefs.dietType) {
+        dto.dietType = prefs.dietType;
+      }
+
+      if (prefs.excludedIngredients && prefs.excludedIngredients.length > 0) {
+        const existing = dto.excludeIngredients || [];
+        const merged = [...new Set([...existing, ...prefs.excludedIngredients])];
+        dto.excludeIngredients = merged;
+      }
+
+      if (!dto.cuisine && prefs.cuisinePreferences && prefs.cuisinePreferences.length > 0) {
+        dto.cuisine = prefs.cuisinePreferences[0];
+      }
+    }
+
     const aiRecipes = await this.geminiService.generateRecipe(dto);
 
     const saved: any[] = [];

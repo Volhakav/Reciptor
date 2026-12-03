@@ -27,6 +27,8 @@ model User {
   savedRecipes      SavedRecipe[]
   pantryItems       PantryItem[]
   generatedRecipes  Recipe[]
+  preferences       UserPreferences?
+  shoppingLists     ShoppingList[]
 }
 
 model Product {
@@ -97,4 +99,39 @@ model SavedRecipe {
   recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
   
     @@unique([userId, recipeId])
+}
+
+model UserPreferences {
+  id                String   @id @default(uuid())
+  userId            String   @unique
+  dietType          String?    // weight_loss, weight_gain, keto, balanced, vegan, vegetarian, gluten_free, lactose_free
+  allergens         String[]   @default([])   // gluten, lactose, nuts, eggs, fish, shellfish, soy, celery, mustard, sesame, sulfites, lupin, molluscs
+  excludedIngredients String[] @default([])   // custom ingredient names user never wants
+  cuisinePreferences String[]  @default([])   // preferred cuisines
+  updatedAt         DateTime @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ShoppingList {
+  id        String   @id @default(uuid())
+  userId    String
+  name      String   @default("Moja lista zakupów")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     ShoppingListItem[]
+}
+
+model ShoppingListItem {
+  id          String   @id @default(uuid())
+  listId      String
+  productName String
+  amount      Float?
+  unit        String?
+  checked     Boolean  @default(false)
+  addedAt     DateTime @default(now())
+
+  list   ShoppingList @relation(fields: [listId], references: [id], onDelete: Cascade)
 }

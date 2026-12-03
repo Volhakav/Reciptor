@@ -7,8 +7,10 @@ import {
   LogIn,
   LogOut,
   Package,
+  Settings,
   Sparkles,
   KeyRound,
+  ShoppingCart,
   UserPlus,
 } from 'lucide-react';
 import { Logo, LogoMark } from './ui/Logo';
@@ -65,6 +67,18 @@ export const Header: React.FC = () => {
               <NavLink to="/history" className={navLinkClass}>
                 <History className="h-4 w-4" />
                 <span className="hidden sm:inline">History</span>
+              </NavLink>
+              <NavLink to="/preferences" className={navLinkClass}>
+                <Settings className="h-4 w-4" />
+                <span className="hidden sm:inline">Preferences</span>
+              </NavLink>
+              <NavLink to="/shopping-list" className={navLinkClass}>
+                <ShoppingCart className="h-4 w-4" />
+                <span className="hidden sm:inline">Shopping</span>
+              </NavLink>
+              <NavLink to="/categories" className={navLinkClass}>
+                <Package className="h-4 w-4" />
+                <span className="hidden sm:inline">Categories</span>
               </NavLink>
             </nav>
 

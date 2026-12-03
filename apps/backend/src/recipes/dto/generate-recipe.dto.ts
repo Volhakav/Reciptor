@@ -109,10 +109,4 @@ export class GenerateRecipeDto {
   @Min(0)
   @Max(240)
   cookTimeMinutes?: number;
-
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(20)
-  servings?: number;
 }

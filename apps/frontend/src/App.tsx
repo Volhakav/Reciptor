@@ -12,6 +12,9 @@ import { RegistrationSuccessPage } from './pages/RegistrationSuccessPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { PantryPage } from './pages/PantryPage';
+import { PreferencesPage } from './pages/PreferencesPage';
+import { ShoppingListPage } from './pages/ShoppingListPage';
+import { CategoryBrowsePage } from './pages/CategoryBrowsePage';
 
 const AppRoutes: React.FC = () => {
   const { isAuthenticated } = useAuth();
@@ -80,6 +83,30 @@ const AppRoutes: React.FC = () => {
           element={
             <ProtectedRoute>
               <PantryPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/preferences"
+          element={
+            <ProtectedRoute>
+              <PreferencesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/shopping-list"
+          element={
+            <ProtectedRoute>
+              <ShoppingListPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/categories"
+          element={
+            <ProtectedRoute>
+              <CategoryBrowsePage />
             </ProtectedRoute>
           }
         />
