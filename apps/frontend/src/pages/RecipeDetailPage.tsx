@@ -28,10 +28,12 @@ export const RecipeDetailPage: React.FC = () => {
   const [recipe, setRecipe] = useState<RecipeDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [pantryNames, setPantryNames] = useState<string[]>([]);
 
   useEffect(() => {
     if (id) {
       fetchRecipeDetail();
+      fetchPantry();
     }
   }, [id]);
 
@@ -47,6 +49,31 @@ export const RecipeDetailPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const fetchPantry = async () => {
+    try {
+      const res = await api.get('/pantry');
+      const names = (res.data || []).map((i: any) => i.product?.name).filter(Boolean);
+      setPantryNames(names);
+    } catch {
+      // ignore pantry errors so the recipe still loads
+    }
+  };
+
+  const normalizeIng = (s: string) =>
+    s
+      .toLowerCase()
+      .trim()
+      .replace(/\s+/g, ' ')
+      .replace(/(e?s)$/i, '');
+
+  const isMissing = (ingName: string) => {
+    const b = normalizeIng(ingName);
+    return !pantryNames.some((inp) => {
+      const a = normalizeIng(inp);
+      return a === b || a.includes(b) || b.includes(a);
+    });
   };
 
   return (
@@ -196,17 +223,38 @@ export const RecipeDetailPage: React.FC = () => {
                     <span className="text-base">🥗</span> Ingredients
                   </h2>
                   <ul className="divide-y divide-line rounded-2xl border border-line bg-canvas/60 px-4">
-                    {recipe.ingredients.map((ing, idx) => (
-                      <li
-                        key={idx}
-                        className="flex items-center justify-between gap-3 py-3 text-[13.5px]"
-                      >
-                        <span className="font-medium text-ink">{ing.name}</span>
-                        <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11.5px] font-bold text-brand-600 ring-1 ring-brand-100">
-                          {ing.amount} {ing.unit}
-                        </span>
-                      </li>
-                    ))}
+                    {recipe.ingredients.map((ing, idx) => {
+                      const missing = isMissing(ing.name);
+                      return (
+                        <li
+                          key={idx}
+                          className="flex items-center justify-between gap-3 py-3 text-[13.5px]"
+                        >
+                          <span className="flex items-center gap-2 font-medium text-ink">
+                            {missing ? (
+                              <>
+                                <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
+                                {ing.name}
+                                <span className="text-[10px] font-bold uppercase tracking-wide text-brand-600">
+                                  buy
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="h-1.5 w-1.5 rounded-full bg-leaf-500" />
+                                {ing.name}
+                                <span className="text-[10px] font-bold uppercase tracking-wide text-leaf-600">
+                                  have
+                                </span>
+                              </>
+                            )}
+                          </span>
+                          <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11.5px] font-bold text-brand-600 ring-1 ring-brand-100">
+                            {ing.amount} {ing.unit}
+                          </span>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </section>
 
