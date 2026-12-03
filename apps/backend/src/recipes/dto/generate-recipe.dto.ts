@@ -97,4 +97,22 @@ export class GenerateRecipeDto {
   @IsArray()
   @IsString({ each: true })
   excludeIngredients?: string[];
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(480)
+  totalTimeMinutes?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(240)
+  cookTimeMinutes?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  servings?: number;
 }

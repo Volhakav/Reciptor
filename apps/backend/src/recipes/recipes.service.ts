@@ -36,6 +36,9 @@ export class RecipesService {
           fats: aiRecipe.fats,
           carbs: aiRecipe.carbs,
           prepTimeMinutes: aiRecipe.prepTimeMinutes,
+          cookTimeMinutes: aiRecipe.cookTimeMinutes ?? null,
+          totalTimeMinutes: aiRecipe.totalTimeMinutes ?? null,
+          servings: aiRecipe.servings ?? dto.servings ?? 1,
         },
       });
       saved.push(recipe);

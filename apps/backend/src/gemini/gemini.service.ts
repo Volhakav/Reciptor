@@ -160,6 +160,16 @@ export class GeminiService {
     ];
     if (!validCuisines.includes(recipe.cuisine)) recipe.cuisine = dto.cuisine || 'other';
 
+    if (
+      recipe.cookTimeMinutes !== undefined &&
+      (typeof recipe.cookTimeMinutes !== 'number' || recipe.cookTimeMinutes < 0)
+    )
+      recipe.cookTimeMinutes = null;
+    if (
+      recipe.totalTimeMinutes !== undefined &&
+      (typeof recipe.totalTimeMinutes !== 'number' || recipe.totalTimeMinutes < 0)
+    )
+      recipe.totalTimeMinutes = null;
     if (!recipe.servings) recipe.servings = dto.servings || 1;
     if (!recipe.description) recipe.description = '';
   }
@@ -240,6 +250,8 @@ export class GeminiService {
               cuisine: dto.cuisine || 'international',
               dietType: dto.dietType,
               prepTimeMinutes: 25,
+              cookTimeMinutes: 15,
+              totalTimeMinutes: 40,
               servings: dto.servings || 1,
               calories: 450,
               proteins: 35,
@@ -298,6 +310,9 @@ export class GeminiService {
     );
     lines.push(
       '- difficulty: easy (≤30 min, ≤5 ingredients), medium (30-60 min), hard (>60 min or advanced techniques).',
+      '- totalTimeMinutes: suma czasu przygotowania i gotowania (maksymalnie 480).',
+      '- cookTimeMinutes: sam czas gotowania/pieczenia (bez przygotowania).',
+      '- servings: liczba porcji.',
     );
     lines.push('- Keep prepTimeMinutes <= ' + (dto.maxTimeMinutes || 120) + '.');
 

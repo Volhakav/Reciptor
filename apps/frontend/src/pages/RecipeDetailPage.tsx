@@ -1,7 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { api } from '../api/client';
-import { AlertCircle, ArrowLeft, Clock, Droplet, Dumbbell, Flame, Wheat } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Clock,
+  Droplet,
+  Dumbbell,
+  Flame,
+  Wheat,
+  Minus,
+  Plus,
+} from 'lucide-react';
 import { Button } from '../components/ui/Button';
 
 interface RecipeDetail {
@@ -14,6 +24,9 @@ interface RecipeDetail {
   fats: number;
   carbs: number;
   prepTimeMinutes: number;
+  cookTimeMinutes?: number;
+  totalTimeMinutes?: number;
+  servings?: number;
   dietType: string;
   ingredients: Array<{ name: string; amount: number; unit: string }>;
   instructions: Array<{ step: number; title: string; text: string }>;
@@ -29,6 +42,7 @@ export const RecipeDetailPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [pantryNames, setPantryNames] = useState<string[]>([]);
+  const [servings, setServings] = useState<number>(1);
 
   useEffect(() => {
     if (id) {
@@ -42,7 +56,9 @@ export const RecipeDetailPage: React.FC = () => {
       setLoading(true);
       setError('');
       const response = await api.get(`/recipes/${id}`);
-      setRecipe(response.data);
+      const data = response.data;
+      setServings(data.servings || 1);
+      setRecipe(data);
     } catch (err: any) {
       console.error('Failed to load recipe:', err);
       setError(err.response?.data?.message || 'Recipe not found.');
@@ -75,6 +91,12 @@ export const RecipeDetailPage: React.FC = () => {
       return a === b || a.includes(b) || b.includes(a);
     });
   };
+
+  const baseServings = recipe?.servings || 1;
+  const scale = servings / baseServings;
+  const scaledAmount = (amount: number) => Math.max(0.5, Math.round(amount * scale * 10) / 10);
+  const totalTime =
+    recipe?.totalTimeMinutes ?? (recipe?.prepTimeMinutes ?? 0) + (recipe?.cookTimeMinutes ?? 0);
 
   return (
     <div className="relative">
@@ -139,8 +161,20 @@ export const RecipeDetailPage: React.FC = () => {
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[10.5px] font-bold text-ink">
                       <Clock className="h-3 w-3 text-brand-500" />
-                      {recipe.prepTimeMinutes} min
+                      {recipe.prepTimeMinutes} min prep
                     </span>
+                    {recipe.cookTimeMinutes && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[10.5px] font-bold text-ink">
+                        <Flame className="h-3 w-3 text-brand-500" />
+                        {recipe.cookTimeMinutes} min cook
+                      </span>
+                    )}
+                    {recipe.totalTimeMinutes && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[10.5px] font-bold text-ink">
+                        <Clock className="h-3 w-3 text-brand-500" />
+                        {recipe.totalTimeMinutes} min total
+                      </span>
+                    )}
                   </div>
                   <h1 className="mt-3 max-w-2xl font-display text-2xl leading-tight text-white drop-shadow-sm sm:text-4xl">
                     {recipe.title}
@@ -158,8 +192,20 @@ export const RecipeDetailPage: React.FC = () => {
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full bg-canvas px-2.5 py-1 text-[10.5px] font-bold text-ink">
                       <Clock className="h-3 w-3 text-brand-500" />
-                      {recipe.prepTimeMinutes} min
+                      {recipe.prepTimeMinutes} min prep
                     </span>
+                    {recipe.cookTimeMinutes && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-canvas px-2.5 py-1 text-[10.5px] font-bold text-ink">
+                        <Flame className="h-3 w-3 text-brand-500" />
+                        {recipe.cookTimeMinutes} min cook
+                      </span>
+                    )}
+                    {recipe.totalTimeMinutes && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-canvas px-2.5 py-1 text-[10.5px] font-bold text-ink">
+                        <Clock className="h-3 w-3 text-brand-500" />
+                        {recipe.totalTimeMinutes} min total
+                      </span>
+                    )}
                   </div>
                   <h1 className="mt-3 font-display text-2xl leading-tight text-ink sm:text-4xl">
                     {recipe.title}
@@ -170,6 +216,32 @@ export const RecipeDetailPage: React.FC = () => {
               <p className="mt-3 max-w-3xl text-[13.5px] leading-relaxed text-muted">
                 {recipe.description}
               </p>
+
+              {/* Servings selector with recalculation */}
+              <div className="mt-6 flex items-center justify-between gap-3">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
+                  Porcje
+                </span>
+                <div className="flex items-center gap-1 rounded-xl border border-line-strong bg-white px-1">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setServings((s) => Math.max(1, s - 1))}
+                    disabled={servings <= 1}
+                  >
+                    <Minus className="h-3 w-3" />
+                  </Button>
+                  <span className="px-2 text-[12px] font-bold text-ink">{servings}</span>
+                  <Button size="sm" variant="secondary" onClick={() => setServings((s) => s + 1)}>
+                    <Plus className="h-3 w-3" />
+                  </Button>
+                </div>
+                {baseServings !== servings && (
+                  <span className="text-xs text-brand-600 font-medium">
+                    Przeliczono z {baseServings}
+                  </span>
+                )}
+              </div>
 
               {/* Macros */}
               <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -220,11 +292,12 @@ export const RecipeDetailPage: React.FC = () => {
               <div className="mt-8 grid gap-7 md:grid-cols-[minmax(0,0.85fr)_1.15fr]">
                 <section>
                   <h2 className="mb-3 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-muted">
-                    <span className="text-base">🥗</span> Ingredients
+                    <span className="text-base">🥗</span> Składniki
                   </h2>
                   <ul className="divide-y divide-line rounded-2xl border border-line bg-canvas/60 px-4">
                     {recipe.ingredients.map((ing, idx) => {
                       const missing = isMissing(ing.name);
+                      const amount = scaledAmount(ing.amount);
                       return (
                         <li
                           key={idx}
@@ -250,7 +323,7 @@ export const RecipeDetailPage: React.FC = () => {
                             )}
                           </span>
                           <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11.5px] font-bold text-brand-600 ring-1 ring-brand-100">
-                            {ing.amount} {ing.unit}
+                            {amount} {ing.unit}
                           </span>
                         </li>
                       );
@@ -260,7 +333,7 @@ export const RecipeDetailPage: React.FC = () => {
 
                 <section>
                   <h2 className="mb-3 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-muted">
-                    <span className="text-base">🍳</span> Step by step
+                    <span className="text-base">🍳</span> Sposób przygotowania
                   </h2>
                   <ol className="space-y-3">
                     {recipe.instructions.map((step) => (
@@ -280,6 +353,26 @@ export const RecipeDetailPage: React.FC = () => {
                   </ol>
                 </section>
               </div>
+
+              {/* Total time info */}
+              {totalTime > 0 && (
+                <div className="mt-4 flex items-center gap-2 rounded-xl border border-line-strong bg-brand-50 px-3 py-2 text-[11.5px] font-semibold text-brand-700">
+                  <Clock className="h-4 w-4" />
+                  <span>Czas całkowity: {totalTime} min</span>
+                  {recipe.prepTimeMinutes && (
+                    <>
+                      <span className="mx-1 text-muted">•</span>
+                      <span>{recipe.prepTimeMinutes} min przygotowanie</span>
+                    </>
+                  )}
+                  {recipe.cookTimeMinutes && (
+                    <>
+                      <span className="mx-1 text-muted">•</span>
+                      <span>{recipe.cookTimeMinutes} min gotowanie</span>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           </article>
         ) : null}
