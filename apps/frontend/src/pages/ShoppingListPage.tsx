@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
-import { AlertCircle, Check, Loader2, Plus, Trash2 } from 'lucide-react';
+import { AlertCircle, Loader2, Plus, Trash2 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Field';
 
@@ -223,20 +223,9 @@ export const ShoppingListPage: React.FC = () => {
 
                   <div className="flex items-center gap-1">
                     <button
-                      onClick={() => toggleItem(item.id)}
-                      className="grid h-8 w-8 place-items-center rounded-lg text-muted transition-colors hover:bg-canvas-2 hover:text-brand-600"
-                      aria-label={item.checked ? 'Oznacz jako nieskupione' : 'Oznacz jako kupione'}
-                    >
-                      {item.checked ? (
-                        <Trash2 className="h-3.5 w-3.5" />
-                      ) : (
-                        <Check className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                    <button
                       onClick={() => removeItem(item.id)}
                       className="grid h-8 w-8 place-items-center rounded-lg text-muted transition-colors hover:bg-berry-50 hover:text-berry-600"
-                      aria-label="Usuń"
+                      aria-label="Delete"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
