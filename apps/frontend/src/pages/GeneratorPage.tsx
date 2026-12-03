@@ -82,6 +82,7 @@ export const GeneratorPage: React.FC = () => {
   const [shoppingOpen, setShoppingOpen] = useState(false);
   const [buyChecked, setBuyChecked] = useState<Set<number>>(new Set());
   const [copiedBuy, setCopiedBuy] = useState(false);
+  const [shoppingAdded, setShoppingAdded] = useState(false);
 
   useEffect(() => {
     api
@@ -173,12 +174,40 @@ export const GeneratorPage: React.FC = () => {
     }
   };
 
+  const handleAddMissingToShoppingList = async () => {
+    const currentRecipe = recipes[activeRecipe];
+    if (!currentRecipe) return;
+    try {
+      const missing = currentRecipe.ingredients.filter((ing) => isMissingFromPantry(ing.name));
+      for (const ing of missing) {
+        await api.post('/shopping-list/items', {
+          productName: ing.name,
+          amount: ing.amount ?? undefined,
+          unit: ing.unit ?? undefined,
+        });
+      }
+      setShoppingAdded(true);
+      setTimeout(() => setShoppingAdded(false), 2000);
+    } catch (err: any) {
+      console.error(err);
+      setError(err.response?.data?.message || 'Failed to add items to shopping list.');
+    }
+  };
+
   const normalizeIng = (s: string) =>
     s
       .toLowerCase()
       .trim()
       .replace(/\s+/g, ' ')
       .replace(/(e?s)$/i, '');
+
+  const isMissingFromPantry = (ingName: string) => {
+    const b = normalizeIng(ingName);
+    return !pantryNames.some((inp) => {
+      const a = normalizeIng(inp);
+      return a === b || a.includes(b) || b.includes(a);
+    });
+  };
 
   const isMissing = (ing: { name: string; inPantry?: boolean }) => {
     if (ing.inPantry === false) return true;
@@ -467,13 +496,21 @@ export const GeneratorPage: React.FC = () => {
                     >
                       <option value="">Any</option>
                       <option value="breakfast">Breakfast</option>
-                      <option value="lunch">Lunch</option>
-                      <option value="dinner">Dinner</option>
-                      <option value="snack">Snack</option>
-                      <option value="dessert">Dessert</option>
+                      <option value="appetizer">Appetizer</option>
                       <option value="soup">Soup</option>
                       <option value="salad">Salad</option>
-                      <option value="side">Side dish</option>
+                      <option value="main_meat">Main Course (Meat)</option>
+                      <option value="main_fish">Main Course (Fish)</option>
+                      <option value="main_vegan">Main Course (Vegan)</option>
+                      <option value="pasta">Pasta, Grains & Rice</option>
+                      <option value="side">Side Dish</option>
+                      <option value="sauce">Sauces & Dips</option>
+                      <option value="bread">Bread</option>
+                      <option value="dessert">Desserts & Baking</option>
+                      <option value="drink">Drinks & Cocktails</option>
+                      <option value="kids">For Children</option>
+                      <option value="preserves">Preserves</option>
+                      <option value="snack">Snack</option>
                     </select>
                   </label>
 
@@ -650,6 +687,23 @@ export const GeneratorPage: React.FC = () => {
                         <Button size="md" variant="secondary" onClick={openShopping}>
                           <ShoppingCart className="h-4 w-4" />
                           Shopping list
+                        </Button>
+
+                        {shoppingAdded && (
+                          <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-leaf-50 px-2.5 py-0.5 text-[10.5px] font-bold text-leaf-700 ring-1 ring-leaf-200">
+                            <Check className="h-3 w-3" />
+                            Added to shopping list
+                          </span>
+                        )}
+
+                        <Button
+                          size="md"
+                          variant="outline"
+                          onClick={handleAddMissingToShoppingList}
+                          disabled={!recipe?.ingredients?.length}
+                        >
+                          <Plus className="h-4 w-4" />
+                          Add missing to shopping list
                         </Button>
                       </div>
                     </div>
