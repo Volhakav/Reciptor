@@ -31,7 +31,22 @@ export class ShoppingListService {
   }
 
   async getList(userId: string) {
-    return this.getOrCreateDefaultList(userId);
+    const list = await this.getOrCreateDefaultList(userId);
+
+    // Sumuj te same produkty (po nazwie i jednostce)
+    const merged = list.items.reduce<Record<string, any>>((acc, item) => {
+      const key = `${item.productName}|${item.unit || ''}`;
+      if (!acc[key]) {
+        acc[key] = { ...item, amount: item.amount ?? 0 };
+      } else {
+        acc[key].amount = (acc[key].amount || 0) + (item.amount || 0);
+        acc[key].checked = acc[key].checked || item.checked;
+      }
+      return acc;
+    }, {});
+
+    list.items = Object.values(merged);
+    return list;
   }
 
   async addItem(userId: string, dto: AddShoppingListItemDto) {
@@ -101,5 +116,53 @@ export class ShoppingListService {
     return this.prisma.shoppingListItem.deleteMany({
       where: { listId: list.id },
     });
+  }
+
+  async moveItemToPantry(userId: string, itemId: string) {
+    const item = await this.prisma.shoppingListItem.findUnique({
+      where: { id: itemId },
+      include: { list: true },
+    });
+
+    if (!item) throw new NotFoundException('Shopping list item not found');
+    if (item.list.userId !== userId) throw new NotFoundException('Forbidden');
+
+    // Znajdź lub stwórz produkt w bazie
+    let product = await this.prisma.product.findFirst({
+      where: { name: item.productName },
+    });
+
+    if (!product) {
+      product = await this.prisma.product.create({
+        data: {
+          name: item.productName,
+          category: null,
+          defaultUnit: item.unit || null,
+          aliases: [],
+          isCustom: true,
+        },
+      });
+    }
+
+    // Dodaj lub zaktualizuj w spiżarni
+    const pantryItem = await this.prisma.pantryItem.upsert({
+      where: { userId_productId: { userId, productId: product.id } },
+      update: {
+        amount: item.amount ?? null,
+        unit: item.unit ?? null,
+      },
+      create: {
+        userId,
+        productId: product.id,
+        amount: item.amount ?? null,
+        unit: item.unit ?? null,
+      },
+      include: { product: true },
+    });
+
+    // Usuń z listy zakupów
+    await this.prisma.shoppingListItem.delete({ where: { id: itemId } });
+
+    return pantryItem;
   }
 }

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
-import { AlertCircle, Loader2, Plus, Trash2 } from 'lucide-react';
+import { AlertCircle, Loader2, Move, Plus, Trash2 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Field';
 
@@ -94,6 +94,15 @@ export const ShoppingListPage: React.FC = () => {
       await fetchList();
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to remove item.');
+    }
+  };
+
+  const moveToPantry = async (id: string) => {
+    try {
+      await api.post(`/shopping-list/items/${id}/move-to-pantry`);
+      await fetchList();
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to move item to pantry.');
     }
   };
 
@@ -222,6 +231,13 @@ export const ShoppingListPage: React.FC = () => {
                   </div>
 
                   <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => moveToPantry(item.id)}
+                      className="grid h-8 w-8 place-items-center rounded-lg text-muted transition-colors hover:bg-brand-50 hover:text-brand-600"
+                      aria-label="Move to pantry"
+                    >
+                      <Move className="h-3.5 w-3.5" />
+                    </button>
                     <button
                       onClick={() => removeItem(item.id)}
                       className="grid h-8 w-8 place-items-center rounded-lg text-muted transition-colors hover:bg-berry-50 hover:text-berry-600"

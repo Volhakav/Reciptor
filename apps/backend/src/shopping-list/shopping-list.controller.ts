@@ -41,4 +41,9 @@ export class ShoppingListController {
   clearList(@Req() req: any) {
     return this.shoppingListService.clearList(req.user.id);
   }
+
+  @Post('items/:id/move-to-pantry')
+  moveToPantry(@Req() req: any, @Param('id') itemId: string) {
+    return this.shoppingListService.moveItemToPantry(req.user.id, itemId);
+  }
 }
