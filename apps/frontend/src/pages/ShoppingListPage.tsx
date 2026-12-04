@@ -235,6 +235,7 @@ export const ShoppingListPage: React.FC = () => {
                       onClick={() => moveToPantry(item.id)}
                       className="grid h-8 w-8 place-items-center rounded-lg text-muted transition-colors hover:bg-brand-50 hover:text-brand-600"
                       aria-label="Move to pantry"
+                      title="Add to my pantry"
                     >
                       <Move className="h-3.5 w-3.5" />
                     </button>
