@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { AlertCircle, Loader2, Move, Plus, Trash2 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
-import { Input } from '../components/ui/Field';
 
 interface ShoppingListItem {
   id: string;
@@ -73,15 +72,6 @@ export const ShoppingListPage: React.FC = () => {
   const toggleItem = async (id: string) => {
     try {
       await api.patch(`/shopping-list/items/${id}/toggle`);
-      await fetchList();
-    } catch {
-      // ignore
-    }
-  };
-
-  const updateItem = async (id: string, field: keyof ShoppingListItem, value: any) => {
-    try {
-      await api.patch(`/shopping-list/items/${id}`, { [field]: value });
       await fetchList();
     } catch {
       // ignore
@@ -261,7 +251,7 @@ export const ShoppingListPage: React.FC = () => {
   );
 };
 
-const ShoppingCartIcon: React.FC = () => (
+const ShoppingCartIcon: React.FC<{ className?: string }> = ({ className }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
     width="1em"
@@ -272,6 +262,7 @@ const ShoppingCartIcon: React.FC = () => (
     strokeWidth="2"
     strokeLinecap="round"
     strokeLinejoin="round"
+    className={className}
   >
     <circle cx="8" cy="21" r="1" />
     <circle cx="19" cy="21" r="1" />

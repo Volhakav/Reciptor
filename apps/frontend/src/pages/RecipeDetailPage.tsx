@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { api } from '../api/client';
+import { collectPantryNames, isInPantry } from '../lib/matchScore';
 import {
   AlertCircle,
   ArrowLeft,
@@ -70,27 +71,13 @@ export const RecipeDetailPage: React.FC = () => {
   const fetchPantry = async () => {
     try {
       const res = await api.get('/pantry');
-      const names = (res.data || []).map((i: any) => i.product?.name).filter(Boolean);
-      setPantryNames(names);
+      setPantryNames(collectPantryNames(res.data));
     } catch {
       // ignore pantry errors so the recipe still loads
     }
   };
 
-  const normalizeIng = (s: string) =>
-    s
-      .toLowerCase()
-      .trim()
-      .replace(/\s+/g, ' ')
-      .replace(/(e?s)$/i, '');
-
-  const isMissing = (ingName: string) => {
-    const b = normalizeIng(ingName);
-    return !pantryNames.some((inp) => {
-      const a = normalizeIng(inp);
-      return a === b || a.includes(b) || b.includes(a);
-    });
-  };
+  const isMissing = (ingName: string) => !isInPantry(ingName, pantryNames);
 
   const baseServings = recipe?.servings || 1;
   const scale = servings / baseServings;

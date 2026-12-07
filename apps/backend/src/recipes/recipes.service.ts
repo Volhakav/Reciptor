@@ -22,10 +22,8 @@ export class RecipesService {
         dto.dietType = prefs.dietType;
       }
 
-      if (prefs.excludedIngredients && prefs.excludedIngredients.length > 0) {
-        const existing = dto.excludeIngredients || [];
-        const merged = [...new Set([...existing, ...prefs.excludedIngredients])];
-        dto.excludeIngredients = merged;
+      if (dto.excludeIngredients === undefined && prefs.excludedIngredients?.length) {
+        dto.excludeIngredients = [...prefs.excludedIngredients];
       }
 
       if (!dto.cuisine && prefs.cuisinePreferences && prefs.cuisinePreferences.length > 0) {

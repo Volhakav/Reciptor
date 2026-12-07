@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
-import { computeMatch } from '../lib/matchScore';
+import { collectPantryNames, computeMatch, isInPantry } from '../lib/matchScore';
 import {
   AlertCircle,
   Check,
@@ -33,6 +33,9 @@ interface RecipeResult {
   carbs: number;
   category?: string;
   cuisine?: string;
+  cookTimeMinutes?: number;
+  totalTimeMinutes?: number;
+  servings?: number;
   tags?:
     | {
         diet?: string[];
@@ -82,14 +85,16 @@ export const GeneratorPage: React.FC = () => {
   const [shoppingOpen, setShoppingOpen] = useState(false);
   const [buyChecked, setBuyChecked] = useState<Set<number>>(new Set());
   const [copiedBuy, setCopiedBuy] = useState(false);
-  const [shoppingAdded, setShoppingAdded] = useState(false);
+  const [addNotice, setAddNotice] = useState<{
+    tone: 'success' | 'info' | 'error';
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     api
       .get('/pantry')
       .then((res) => {
-        const names = (res.data || []).map((i: any) => i.product?.name).filter(Boolean);
-        setPantryNames(names);
+        setPantryNames(collectPantryNames(res.data));
       })
       .catch(() => {});
   }, []);
@@ -153,6 +158,7 @@ export const GeneratorPage: React.FC = () => {
     setLoading(true);
     setRecipes([]);
     setSaved(false);
+    setAddNotice(null);
 
     try {
       const response = await api.post('/recipes/generate', {
@@ -189,49 +195,46 @@ export const GeneratorPage: React.FC = () => {
     }
   };
 
+  const isMissing = (ing: { name: string }) => !isInPantry(ing.name, pantryNames);
+
+  const showAddNotice = (tone: 'success' | 'info' | 'error', text: string) => {
+    setAddNotice({ tone, text });
+    window.setTimeout(() => setAddNotice(null), 4000);
+  };
+
   const handleAddMissingToShoppingList = async () => {
     const currentRecipe = recipes[activeRecipe];
     if (!currentRecipe) return;
-    try {
-      const missing = currentRecipe.ingredients.filter((ing) => isMissingFromPantry(ing.name));
-      for (const ing of missing) {
-        await api.post('/shopping-list/items', {
-          productName: ing.name,
-          amount: ing.amount ?? undefined,
-          unit: ing.unit ?? undefined,
-        });
-      }
-      setShoppingAdded(true);
-      setTimeout(() => setShoppingAdded(false), 2000);
-    } catch (err: any) {
-      console.error(err);
-      setError(err.response?.data?.message || 'Failed to add items to shopping list.');
+
+    const missing = currentRecipe.ingredients.filter((ing) => isMissing(ing));
+    if (missing.length === 0) {
+      showAddNotice('info', 'Nothing to add — everything is already in your pantry.');
+      return;
     }
-  };
 
-  const normalizeIng = (s: string) =>
-    s
-      .toLowerCase()
-      .trim()
-      .replace(/\s+/g, ' ')
-      .replace(/(e?s)$/i, '');
+    const results = await Promise.allSettled(
+      missing.map((ing) => {
+        const amount = Number(ing.amount);
+        return api.post('/shopping-list/items', {
+          productName: ing.name,
+          amount: Number.isFinite(amount) ? amount : undefined,
+          unit: ing.unit || undefined,
+        });
+      }),
+    );
 
-  const isMissingFromPantry = (ingName: string) => {
-    const b = normalizeIng(ingName);
-    return !pantryNames.some((inp) => {
-      const a = normalizeIng(inp);
-      return a === b || a.includes(b) || b.includes(a);
-    });
-  };
+    const added = results.filter((result) => result.status === 'fulfilled').length;
+    if (added === 0) {
+      showAddNotice('error', 'Failed to add items to the shopping list.');
+      return;
+    }
 
-  const isMissing = (ing: { name: string; inPantry?: boolean }) => {
-    if (ing.inPantry === false) return true;
-    if (ing.inPantry === true) return false;
-    return !ingredients.some((inp) => {
-      const a = normalizeIng(inp);
-      const b = normalizeIng(ing.name);
-      return a === b || a.includes(b) || b.includes(a);
-    });
+    showAddNotice(
+      'success',
+      added === 1
+        ? 'Added 1 missing ingredient to your shopping list.'
+        : `Added ${added} missing ingredients to your shopping list.`,
+    );
   };
 
   const openShopping = () => {
@@ -271,6 +274,9 @@ export const GeneratorPage: React.FC = () => {
   };
 
   const recipe = recipes.length > 0 ? recipes[activeRecipe] : null;
+  const totalMinutes = recipe
+    ? (recipe.totalTimeMinutes ?? (recipe.prepTimeMinutes ?? 0) + (recipe.cookTimeMinutes ?? 0))
+    : 0;
 
   return (
     <div className="relative">
@@ -601,7 +607,7 @@ export const GeneratorPage: React.FC = () => {
             {!loading && recipes.length > 0 && recipe && (
               <div className="space-y-4">
                 {recipes.length > 1 && (
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     {recipes.map((_, idx) => (
                       <button
                         key={idx}
@@ -654,7 +660,7 @@ export const GeneratorPage: React.FC = () => {
                   <div className="space-y-6 p-5 sm:p-7">
                     {/* Title + actions */}
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <h2 className="font-display text-2xl leading-tight text-ink sm:text-[1.75rem]">
                           {recipe.title}
                         </h2>
@@ -668,7 +674,7 @@ export const GeneratorPage: React.FC = () => {
                         </p>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2 sm:max-w-xs sm:justify-end">
                         <button
                           onClick={handleGenerate}
                           className="grid h-10 w-10 place-items-center rounded-xl border border-line-strong bg-white text-muted transition-colors hover:border-brand-300 hover:text-brand-600"
@@ -703,24 +709,39 @@ export const GeneratorPage: React.FC = () => {
                           <ShoppingCart className="h-4 w-4" />
                           Shopping list
                         </Button>
-
-                        {shoppingAdded && (
-                          <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-leaf-50 px-2.5 py-0.5 text-[10.5px] font-bold text-leaf-700 ring-1 ring-leaf-200">
-                            <Check className="h-3 w-3" />
-                            Added to shopping list
-                          </span>
-                        )}
-
-                        <Button
-                          size="md"
-                          variant="outline"
-                          onClick={handleAddMissingToShoppingList}
-                          disabled={!recipe?.ingredients?.length}
-                        >
-                          <Plus className="h-4 w-4" />
-                          Add missing to shopping list
-                        </Button>
                       </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        size="md"
+                        variant="soft"
+                        onClick={handleAddMissingToShoppingList}
+                        disabled={!recipe?.ingredients?.length}
+                      >
+                        <Plus className="h-4 w-4" />
+                        Add missing to shopping list
+                      </Button>
+
+                      {addNotice && (
+                        <div
+                          className={cn(
+                            'flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12px] font-medium ring-1',
+                            addNotice.tone === 'success' &&
+                              'bg-leaf-50 text-leaf-700 ring-leaf-200',
+                            addNotice.tone === 'info' && 'bg-canvas text-muted ring-line',
+                            addNotice.tone === 'error' &&
+                              'bg-berry-50 text-berry-600 ring-berry-500/25',
+                          )}
+                        >
+                          {addNotice.tone === 'error' ? (
+                            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                          ) : (
+                            <Check className="h-3.5 w-3.5 shrink-0" />
+                          )}
+                          {addNotice.text}
+                        </div>
+                      )}
                     </div>
 
                     {/* Macros */}
@@ -754,9 +775,12 @@ export const GeneratorPage: React.FC = () => {
                       ))}
                     </div>
 
-                    <div className="flex items-center gap-2 rounded-xl bg-canvas px-3.5 py-2.5 text-[12px] font-semibold text-muted">
-                      <Utensils className="h-4 w-4 text-brand-500" />
-                      Ready in about {recipe.prepTimeMinutes} minutes
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-canvas px-3.5 py-2.5 text-[12px] font-semibold text-muted">
+                      <span className="inline-flex items-center gap-2">
+                        <Utensils className="h-4 w-4 text-brand-500" />
+                        Ready in about {totalMinutes} minutes
+                      </span>
+                      {recipe.servings ? <span>· {recipe.servings} servings</span> : null}
                       {recipe.difficulty && (
                         <span className="ml-auto rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-ink ring-1 ring-line">
                           {recipe.difficulty === 'easy'

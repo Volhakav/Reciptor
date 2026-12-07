@@ -1,11 +1,11 @@
-import { IsArray, IsBoolean, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { IsBoolean, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 
 export class AddShoppingListItemDto {
   @IsString()
   productName: string;
 
   @IsOptional()
-  @IsInt()
+  @IsNumber()
   @Min(0)
   amount?: number;
 
@@ -24,7 +24,7 @@ export class UpdateShoppingListItemDto {
   productName?: string;
 
   @IsOptional()
-  @IsInt()
+  @IsNumber()
   @Min(0)
   amount?: number;
 

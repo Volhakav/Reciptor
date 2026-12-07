@@ -27,19 +27,20 @@ export class GeminiService {
     const groqKey = process.env.GROQ_API_KEY;
     const geminiKey = process.env.GEMINI_API_KEY;
 
+    // Excluded ingredients must never be offered to the model as "available".
+    const effectiveDto = this.withoutExcludedInputs(dto);
+
     let recipes: any[] = [];
-    let source = 'fallback';
 
     // 1. Try Groq (free, fast, stable) first.
     if (groqKey && groqKey.trim().length > 0) {
       const result = await this.tryGenerateWithRetry(
-        () => this.generateWithGroq(dto, groqKey),
+        () => this.generateWithGroq(effectiveDto, groqKey),
         'Groq',
-        dto,
+        effectiveDto,
       );
       if (result) {
-        recipes = this.normalizeRecipes(result);
-        if (recipes.length > 0) source = 'groq';
+        recipes = this.normalizeRecipes(result).map((recipe) => ({ ...recipe, source: 'groq' }));
       }
     }
 
@@ -48,32 +49,41 @@ export class GeminiService {
       if (!this.ai) this.initClient();
       if (this.ai) {
         const result = await this.tryGenerateWithRetry(
-          () => this.generateWithGemini(dto),
+          () => this.generateWithGemini(effectiveDto),
           'Gemini',
-          dto,
+          effectiveDto,
         );
         if (result) {
-          recipes = this.normalizeRecipes(result);
-          if (recipes.length > 0) source = 'gemini';
+          recipes = this.normalizeRecipes(result).map((recipe) => ({
+            ...recipe,
+            source: 'gemini',
+          }));
         }
       }
     }
 
-    // 3. Final fallback: deterministic smart culinary generator (offline).
-    if (recipes.length === 0) {
-      recipes = [this.buildFallbackRecipe(dto)];
-      source = 'fallback';
+    // 3. Enforce exclusions, drop invalid/duplicate recipes.
+    recipes = this.sanitizeRecipes(recipes, dto);
+
+    // 4. Always deliver 3 distinct recipes - top up with the offline generator.
+    const fallbacks = this.buildFallbackRecipes(effectiveDto, dto.excludeIngredients ?? []);
+    let fallbackIndex = 0;
+    while (recipes.length < 3 && fallbackIndex < fallbacks.length) {
+      recipes.push(fallbacks[fallbackIndex]);
+      fallbackIndex += 1;
     }
 
     // Limit to 3 recipes.
     recipes = recipes.slice(0, 3);
 
     // Attach source, image, and pantry tags to each.
-    for (const recipe of recipes) {
-      recipe.source = source;
-      recipe.imageData = await this.buildDishImage(recipe, dto);
-      this.tagPantryIngredients(recipe, dto.ingredients);
-    }
+    await Promise.all(
+      recipes.map(async (recipe) => {
+        recipe.source = recipe.source ?? 'fallback';
+        recipe.imageData = await this.buildDishImage(recipe, effectiveDto);
+        this.tagPantryIngredients(recipe, effectiveDto.ingredients);
+      }),
+    );
 
     return recipes;
   }
@@ -144,8 +154,7 @@ export class GeminiService {
     ];
     if (!validCategories.includes(recipe.category)) recipe.category = dto.category || 'main_meat';
     if (!recipe.difficulty || !['easy', 'medium', 'hard'].includes(recipe.difficulty))
-      if (!recipe.difficulty || !['easy', 'medium', 'hard'].includes(recipe.difficulty))
-        recipe.difficulty = 'easy';
+      recipe.difficulty = 'easy';
 
     const validCuisines = [
       'polish',
@@ -232,7 +241,7 @@ export class GeminiService {
     if (dto.maxTimeMinutes) lines.push(`Maximum preparation time: ${dto.maxTimeMinutes} minutes.`);
     if (dto.excludeIngredients && dto.excludeIngredients.length > 0) {
       lines.push(
-        `Do NOT use these ingredients (allergies/restrictions): ${dto.excludeIngredients.join(', ')}.`,
+        `Do NOT use these ingredients anywhere (allergies/restrictions): ${dto.excludeIngredients.join(', ')}. They must not appear in the ingredients list, title or instructions.`,
       );
     }
     lines.push(`Number of servings: ${dto.servings || 1}.`);
@@ -246,7 +255,7 @@ export class GeminiService {
             {
               title: 'Recipe Name',
               description: 'Short appetizing description of the dish',
-              category: dto.category || 'dinner',
+              category: dto.category || 'main_meat',
               cuisine: dto.cuisine || 'international',
               dietType: dto.dietType,
               prepTimeMinutes: 25,
@@ -357,98 +366,468 @@ export class GeminiService {
     return JSON.parse(jsonText);
   }
 
-  private buildFallbackRecipe(dto: GenerateRecipeDto): any {
-    const mainIngredient = dto.ingredients[0] || 'Fresh Ingredients';
-    const dietLabel =
-      dto.dietType === 'weight_loss'
-        ? 'Fit & Light'
-        : dto.dietType === 'keto'
-          ? 'Keto Delight'
-          : 'Chef Special';
+  private buildFallbackRecipes(dto: GenerateRecipeDto, excluded: string[] = []): any[] {
+    const available = (dto.ingredients || [])
+      .map((ingredient) => String(ingredient ?? '').trim())
+      .filter((ingredient) => ingredient.length > 0 && !this.textMentionsAny(ingredient, excluded));
+    const ingredients = available.length > 0 ? available : ['mixed vegetables'];
 
-    return {
-      title: `${dietLabel} ${mainIngredient.charAt(0).toUpperCase() + mainIngredient.slice(1)} Bowl`,
-      description: `A delicate, nourishing home dish crafted with ${dto.ingredients.join(', ')} tailored for ${dto.dietType.replace('_', ' ')}.`,
-      prepTimeMinutes: 20,
-      difficulty: 'easy',
-      calories: dto.dietType === 'weight_loss' ? 380 : 520,
-      proteins: 32,
-      fats: 14,
-      carbs: dto.dietType === 'keto' ? 8 : 42,
-      ingredients: dto.ingredients.map((ing) => ({
-        name: ing.charAt(0).toUpperCase() + ing.slice(1),
-        amount: Math.floor(Math.random() * 150) + 50,
-        unit: 'g',
-      })),
-      instructions: [
-        {
-          step: 1,
-          title: 'Prep Ingredients',
-          text: `Wash and chop ${dto.ingredients.join(', ')} into bite-sized pieces.`,
+    const main = ingredients[0];
+    const list = this.formatList(ingredients);
+    const seasonings = ['salt', 'pepper'].filter(
+      (seasoning) => !this.textMentionsAny(seasoning, excluded),
+    );
+    const seasoning = seasonings.length > 0 ? seasonings.join(' and ') : 'your favourite herbs';
+    const fat = this.textMentionsAny('olive oil', excluded)
+      ? 'a splash of stock'
+      : 'a drizzle of olive oil';
+
+    const dietType = dto.dietType || 'balanced';
+    const styles = [
+      {
+        dish: 'Power Bowl',
+        cuisine: dto.cuisine || 'mediterranean',
+        category: dto.category || 'main_meat',
+        prep: 15,
+        cook: 20,
+        difficulty: 'easy' as const,
+        occasion: 'everyday',
+        steps: [
+          {
+            title: 'Prep the ingredients',
+            text: `Rinse and chop ${list} into bite-sized pieces.`,
+          },
+          {
+            title: 'Cook the main ingredient',
+            text: `Warm ${fat} in a pan over medium heat and cook ${main} for 8-10 minutes until tender and lightly golden.`,
+          },
+          {
+            title: 'Build the bowls',
+            text: `Spoon the cooked ${main} over a warm base, add the remaining ingredients and season with ${seasoning}.`,
+          },
+          {
+            title: 'Finish and serve',
+            text: 'Taste, adjust the seasoning and serve immediately while warm.',
+          },
+        ],
+      },
+      {
+        dish: 'Skillet',
+        cuisine: dto.cuisine || 'italian',
+        category: dto.category || 'main_meat',
+        prep: 10,
+        cook: 25,
+        difficulty: 'medium' as const,
+        occasion: 'quick_dinner',
+        steps: [
+          {
+            title: 'Prepare the pan',
+            text: `Heat ${fat} in a wide skillet over medium-high heat.`,
+          },
+          {
+            title: 'Sear the main ingredient',
+            text: `Add ${main} and cook for 6-8 minutes, stirring occasionally, until it starts to brown.`,
+          },
+          {
+            title: 'Add the remaining ingredients',
+            text: 'Stir in the rest of the ingredients, lower the heat and simmer for 10-12 minutes until everything is cooked through.',
+          },
+          {
+            title: 'Season and serve',
+            text: `Season with ${seasoning}, mix gently and serve straight from the pan.`,
+          },
+        ],
+      },
+      {
+        dish: 'Fresh Salad',
+        cuisine: dto.cuisine || 'mediterranean',
+        category: dto.category || 'salad',
+        prep: 15,
+        cook: 10,
+        difficulty: 'easy' as const,
+        occasion: 'everyday',
+        steps: [
+          {
+            title: 'Prepare the base',
+            text: `Wash and cut ${list} into even pieces and place them in a large bowl.`,
+          },
+          {
+            title: 'Cook the main ingredient',
+            text: `Cook ${main} for 7-9 minutes in a hot pan with ${fat} and let it cool slightly.`,
+          },
+          {
+            title: 'Toss everything together',
+            text: `Add the cooked ${main} to the bowl and toss with ${seasoning}.`,
+          },
+          {
+            title: 'Serve fresh',
+            text: 'Divide between plates and serve while the main ingredient is still warm.',
+          },
+        ],
+      },
+    ];
+
+    const maxMinutes = dto.maxTimeMinutes ?? 120;
+    const servings = dto.servings ?? 1;
+
+    return styles.map((style, index) => {
+      const cookTimeMinutes = Math.max(1, Math.min(style.cook, Math.floor(maxMinutes / 2)));
+      const prepTimeMinutes = Math.max(1, Math.min(style.prep, maxMinutes - cookTimeMinutes));
+      const totalTimeMinutes = prepTimeMinutes + cookTimeMinutes;
+
+      const timeTag =
+        totalTimeMinutes <= 15
+          ? 'under_15'
+          : totalTimeMinutes <= 30
+            ? 'under_30'
+            : totalTimeMinutes <= 60
+              ? 'under_60'
+              : 'over_60';
+
+      const calories =
+        dietType === 'weight_loss'
+          ? 330 + index * 40
+          : dietType === 'keto'
+            ? 470 + index * 30
+            : 450 + index * 50;
+      const proteins = dietType === 'weight_gain' ? 40 + index * 3 : 25 + index * 4;
+      const fats = dietType === 'keto' ? 32 + index * 2 : 12 + index * 3;
+      const carbs =
+        dietType === 'keto'
+          ? 8 + index * 2
+          : dietType === 'weight_loss'
+            ? 28 + index * 5
+            : 45 + index * 8;
+
+      return {
+        title: `${this.titleCase(main)} ${style.dish}`,
+        description: `A ${totalTimeMinutes}-minute ${style.dish.toLowerCase()} made with ${list}, balanced for ${dietType.replace('_', ' ')}.`,
+        category: style.category,
+        cuisine: style.cuisine,
+        dietType,
+        prepTimeMinutes,
+        cookTimeMinutes,
+        totalTimeMinutes,
+        servings,
+        calories,
+        proteins,
+        fats,
+        carbs,
+        difficulty: style.difficulty,
+        ingredients: ingredients.map((name) => ({
+          name: this.titleCase(name),
+          amount: this.fallbackAmount(name, index),
+          unit: this.fallbackUnit(name),
+        })),
+        unusedIngredients: [],
+        instructions: style.steps.map((step, stepIndex) => ({
+          step: stepIndex + 1,
+          title: step.title,
+          text: step.text,
+        })),
+        tags: {
+          diet: [],
+          time: timeTag,
+          difficulty: style.difficulty,
+          cuisine: style.cuisine,
+          occasion: style.occasion,
+          season: 'all',
         },
-        {
-          step: 2,
-          title: 'Cook & Season',
-          text: `Heat a pan over medium heat with a drop of olive oil. Sauté ${mainIngredient} for 5-7 minutes until golden brown.`,
-        },
-        {
-          step: 3,
-          title: 'Plate & Serve',
-          text: `Assemble all ingredients together into a warm serving bowl. Garnish with fresh herbs and serve immediately!`,
-        },
-      ],
-    };
+        source: 'fallback',
+      };
+    });
   }
 
-  private readonly PANTRY_STAPLES = new Set([
+  private fallbackAmount(name: string, index: number): number {
+    const base = [120, 80, 60, 100, 150][index % 5];
+    return base + (Math.abs(this.hash(name)) % 40);
+  }
+
+  private fallbackUnit(name: string): string {
+    const normalized = this.normalizeIngredientName(name);
+    if (/black pepper|white pepper|cayenne|chilli|chili/.test(normalized)) return 'tsp';
+    if (/salt|paprika|cumin|oregano|basil|thyme|cinnamon|sugar/.test(normalized)) return 'tsp';
+    if (/oil|milk|water|stock|juice|cream|sauce|vinegar/.test(normalized)) return 'ml';
+    if (
+      /bell pepper|egg|onion|tomato|potato|carrot|avocado|cucumber|zucchini|lemon|lime|apple|banana/.test(
+        normalized,
+      )
+    ) {
+      return 'pcs';
+    }
+    return 'g';
+  }
+
+  private formatList(items: string[]): string {
+    if (items.length === 0) return '';
+    if (items.length === 1) return items[0];
+    if (items.length === 2) return `${items[0]} and ${items[1]}`;
+    return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+  }
+
+  private titleCase(value: string): string {
+    return String(value || '')
+      .split(' ')
+      .filter(Boolean)
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ');
+  }
+
+  private readonly PANTRY_STAPLES = [
     'salt',
     'pepper',
     'black pepper',
+    'white pepper',
     'water',
     'oil',
     'olive oil',
     'vegetable oil',
+    'sunflower oil',
     'vinegar',
     'butter',
     'sugar',
     'flour',
+  ];
+
+  private readonly INGREDIENT_FILLER_WORDS = new Set([
+    'fresh',
+    'dried',
+    'ground',
+    'chopped',
+    'minced',
+    'sliced',
+    'diced',
+    'grated',
+    'shredded',
+    'boneless',
+    'skinless',
+    'raw',
+    'cooked',
+    'large',
+    'small',
+    'medium',
+    'whole',
+    'extra',
+    'virgin',
+    'of',
+    'the',
+    'a',
+    'an',
+    'some',
+    'optional',
+    'to',
+    'taste',
+    'clove',
+    'cloves',
+    'can',
+    'canned',
+    'packet',
+    'pack',
+    'pcs',
+    'piece',
+    'pieces',
+    'cup',
+    'cups',
+    'tbsp',
+    'tsp',
   ]);
+
+  private readonly INGREDIENT_ALIASES: Record<string, string> = {
+    scallion: 'green onion',
+    scallions: 'green onion',
+    'spring onion': 'green onion',
+    cilantro: 'coriander',
+    aubergine: 'eggplant',
+    courgette: 'zucchini',
+    prawn: 'shrimp',
+    prawns: 'shrimp',
+    yoghurt: 'yogurt',
+  };
+
+  private readonly EXCLUSION_GROUPS: Record<string, string[]> = {
+    dairy: [
+      'milk',
+      'cheese',
+      'butter',
+      'cream',
+      'yogurt',
+      'mozzarella',
+      'parmesan',
+      'feta',
+      'ricotta',
+    ],
+    gluten: [
+      'flour',
+      'bread',
+      'pasta',
+      'noodles',
+      'wheat',
+      'breadcrumbs',
+      'couscous',
+      'barley',
+      'rye',
+    ],
+    nut: ['almond', 'walnut', 'peanut', 'cashew', 'hazelnut', 'pistachio', 'pecan', 'nut'],
+    egg: ['egg', 'eggs'],
+    fish: ['fish', 'salmon', 'tuna', 'cod', 'trout', 'herring', 'sardine'],
+    shellfish: ['shrimp', 'prawn', 'crab', 'lobster', 'mussel', 'clam', 'oyster'],
+    soy: ['soy', 'soya', 'tofu', 'tempeh', 'edamame'],
+    sesame: ['sesame', 'tahini'],
+  };
 
   private normalizeIngredientName(name: string): string {
     return String(name || '')
       .toLowerCase()
       .trim()
       .replace(/\s*\([^)]*\)\s*/g, ' ')
+      .replace(/&/g, ' and ')
+      .replace(/[^a-z0-9\s]/g, ' ')
       .replace(/\s+/g, ' ')
-      .replace(/(e?s)$/i, '')
       .trim();
+  }
+
+  private singularize(word: string): string {
+    if (word.length <= 3) return word;
+    if (word.endsWith('ies')) return `${word.slice(0, -3)}y`;
+    if (word.endsWith('oes')) return word.slice(0, -2);
+    if (
+      word.endsWith('ses') ||
+      word.endsWith('xes') ||
+      word.endsWith('ches') ||
+      word.endsWith('shes')
+    ) {
+      return word.slice(0, -2);
+    }
+    if (word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1);
+    return word;
+  }
+
+  private ingredientTokens(value: unknown): string[] {
+    const cleaned = this.normalizeIngredientName(String(value ?? ''));
+    if (!cleaned) return [];
+
+    const source = this.INGREDIENT_ALIASES[cleaned] ?? cleaned;
+    return source
+      .split(' ')
+      .map((token) => this.singularize(token))
+      .filter((token) => token.length > 0 && !this.INGREDIENT_FILLER_WORDS.has(token));
+  }
+
+  private namesMatch(a: unknown, b: unknown): boolean {
+    const tokensA = this.ingredientTokens(a);
+    const tokensB = this.ingredientTokens(b);
+    if (tokensA.length === 0 || tokensB.length === 0) return false;
+    if (tokensA.join(' ') === tokensB.join(' ')) return true;
+
+    const [small, big] = tokensA.length <= tokensB.length ? [tokensA, tokensB] : [tokensB, tokensA];
+    return small.every((token) => big.includes(token));
+  }
+
+  private containsTokens(text: unknown, term: string): boolean {
+    const termTokens = this.ingredientTokens(term);
+    if (termTokens.length === 0) return false;
+    const textTokens = this.ingredientTokens(text);
+    return termTokens.every((token) => textTokens.includes(token));
+  }
+
+  private textMentionsAny(text: unknown, terms: string[]): boolean {
+    if (!text) return false;
+
+    return (terms || []).some((term) => {
+      const key = this.ingredientTokens(term).join(' ');
+      const group = this.EXCLUSION_GROUPS[key];
+      if (group && group.some((grouped) => this.containsTokens(text, grouped))) return true;
+      return this.containsTokens(text, term);
+    });
+  }
+
+  private withoutExcludedInputs(dto: GenerateRecipeDto): GenerateRecipeDto {
+    const excluded = dto.excludeIngredients ?? [];
+    if (excluded.length === 0) return dto;
+
+    const kept = (dto.ingredients || []).filter(
+      (ingredient) => !this.textMentionsAny(ingredient, excluded),
+    );
+
+    return { ...dto, ingredients: kept.length > 0 ? kept : ['mixed vegetables'] };
+  }
+
+  private applyExclusions(recipe: any, excluded: string[]): any | null {
+    const terms = (excluded || []).map((term) => String(term ?? '').trim()).filter(Boolean);
+    if (terms.length === 0) return recipe;
+
+    // A recipe that mentions an excluded ingredient in its title or steps is unusable.
+    if (this.textMentionsAny(recipe?.title, terms)) return null;
+
+    const steps = Array.isArray(recipe?.instructions) ? recipe.instructions : [];
+    const mentionsInSteps = steps.some((step: any) =>
+      this.textMentionsAny(`${step?.title ?? ''} ${step?.text ?? ''}`, terms),
+    );
+    if (mentionsInSteps) return null;
+
+    const ingredients = Array.isArray(recipe?.ingredients) ? recipe.ingredients : [];
+    const cleaned = ingredients.filter(
+      (ingredient: any) => !this.textMentionsAny(ingredient?.name, terms),
+    );
+    if (cleaned.length === 0) return null;
+
+    recipe.ingredients = cleaned;
+
+    if (Array.isArray(recipe.unusedIngredients)) {
+      recipe.unusedIngredients = recipe.unusedIngredients.filter(
+        (item: any) => !this.textMentionsAny(item, terms),
+      );
+    }
+
+    return recipe;
+  }
+
+  private sanitizeRecipes(recipes: any[], dto: GenerateRecipeDto): any[] {
+    const excluded = dto.excludeIngredients ?? [];
+    const seen = new Set<string>();
+    const result: any[] = [];
+
+    for (const raw of recipes || []) {
+      const recipe = this.applyExclusions(raw, excluded);
+      if (!recipe) continue;
+
+      if (dto.maxTimeMinutes && recipe.prepTimeMinutes > dto.maxTimeMinutes) {
+        recipe.prepTimeMinutes = dto.maxTimeMinutes;
+      }
+
+      const key = this.normalizeIngredientName(String(recipe.title ?? ''));
+      if (!key || seen.has(key)) continue;
+
+      seen.add(key);
+      result.push(recipe);
+    }
+
+    return result;
+  }
+
+  private isPantryStaple(name: unknown): boolean {
+    const tokens = this.ingredientTokens(name);
+    if (tokens.length === 0) return false;
+
+    return this.PANTRY_STAPLES.some((staple) => {
+      const stapleTokens = this.ingredientTokens(staple);
+      if (stapleTokens.length === 0) return false;
+      // Single-word staples must match exactly ("pepper" must not swallow "bell pepper").
+      if (stapleTokens.length === 1) return tokens.length === 1 && tokens[0] === stapleTokens[0];
+      return stapleTokens.every((token) => tokens.includes(token));
+    });
   }
 
   private tagPantryIngredients(recipe: any, input: string[]): void {
     if (!Array.isArray(recipe?.ingredients)) return;
 
-    const inputSet = new Set(
-      (input || []).map((i) => this.normalizeIngredientName(i)).filter(Boolean),
-    );
+    const owned = (input || []).filter(Boolean);
 
-    recipe.ingredients = recipe.ingredients.map((ing: any) => {
-      const norm = this.normalizeIngredientName(String(ing?.name || ''));
-
-      if (this.PANTRY_STAPLES.has(norm)) {
-        return { ...ing, inPantry: true };
-      }
-
-      let inPantry = inputSet.has(norm);
-      if (!inPantry) {
-        for (const userInput of inputSet) {
-          if (userInput && (norm.includes(userInput) || userInput.includes(norm))) {
-            inPantry = true;
-            break;
-          }
-        }
-      }
-
-      return { ...ing, inPantry };
+    recipe.ingredients = recipe.ingredients.map((ingredient: any) => {
+      const name = String(ingredient?.name ?? '');
+      const inPantry =
+        this.isPantryStaple(name) || owned.some((item) => this.namesMatch(name, item));
+      return { ...ingredient, inPantry };
     });
   }
 

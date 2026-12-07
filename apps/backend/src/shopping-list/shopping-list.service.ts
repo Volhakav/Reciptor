@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   AddShoppingListItemDto,
@@ -52,12 +52,40 @@ export class ShoppingListService {
   async addItem(userId: string, dto: AddShoppingListItemDto) {
     const list = await this.getOrCreateDefaultList(userId);
 
+    const productName = String(dto.productName ?? '').trim();
+    if (!productName) throw new BadRequestException('Product name is required');
+
+    const parsedAmount =
+      dto.amount === null || dto.amount === undefined ? null : Number(dto.amount);
+    const amount = Number.isFinite(parsedAmount as number) ? (parsedAmount as number) : null;
+    const unit = dto.unit ? String(dto.unit).trim() : null;
+
+    // Merge with an existing unchecked row for the same product and unit instead
+    // of stacking duplicate entries on every click.
+    const existing = await this.prisma.shoppingListItem.findFirst({
+      where: {
+        listId: list.id,
+        productName: { equals: productName, mode: 'insensitive' },
+        unit: unit ?? null,
+        checked: false,
+      },
+    });
+
+    if (existing) {
+      return this.prisma.shoppingListItem.update({
+        where: { id: existing.id },
+        data: {
+          amount: amount === null ? existing.amount : (existing.amount ?? 0) + amount,
+        },
+      });
+    }
+
     return this.prisma.shoppingListItem.create({
       data: {
         listId: list.id,
-        productName: dto.productName,
-        amount: dto.amount ?? null,
-        unit: dto.unit ?? null,
+        productName,
+        amount,
+        unit,
         checked: dto.checked ?? false,
       },
     });

@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
-import { computeMatch } from '../lib/matchScore';
+import { collectPantryNames, computeMatch } from '../lib/matchScore';
 import { cn } from '../lib/cn';
 
 interface HistoryRecipe {
@@ -40,10 +40,6 @@ interface HistoryRecipe {
     | string[];
   createdAt: string;
   ingredients?: Array<{ name: string; amount: number; unit: string }>;
-}
-
-interface PantryItem {
-  product: { name: string };
 }
 
 type SortBy = 'newest' | 'match' | 'time' | 'difficulty' | 'name';
@@ -101,7 +97,7 @@ export const HistoryPage: React.FC = () => {
     api
       .get('/pantry')
       .then((res) => {
-        const names = (res.data || []).map((i: PantryItem) => i.product?.name).filter(Boolean);
+        const names = collectPantryNames(res.data);
         setPantryNames(names);
       })
       .catch(() => {});

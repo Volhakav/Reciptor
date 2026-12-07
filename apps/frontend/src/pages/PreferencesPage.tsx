@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
-import { AlertCircle, Check, Loader2, Plus, Trash2 } from 'lucide-react';
+import { AlertCircle, Check, Loader2, Plus } from 'lucide-react';
 import { Button } from '../components/ui/Button';
-import { Input } from '../components/ui/Field';
 
 const DIET_OPTIONS = [
   { value: 'weight_loss', label: 'Weight Loss' },

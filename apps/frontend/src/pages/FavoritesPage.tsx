@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { computeMatch } from '../lib/matchScore';
+import { collectPantryNames, computeMatch } from '../lib/matchScore';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { ArrowRight, Bookmark, ChefHat, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
@@ -114,7 +114,7 @@ export const FavoritesPage: React.FC = () => {
     api
       .get('/pantry')
       .then((res) => {
-        const names = (res.data || []).map((i: any) => i.product?.name).filter(Boolean);
+        const names = collectPantryNames(res.data);
         setPantryNames(names);
       })
       .catch(() => {});
