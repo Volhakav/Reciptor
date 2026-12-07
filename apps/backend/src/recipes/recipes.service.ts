@@ -4,6 +4,23 @@ import { GeminiService } from '../gemini/gemini.service';
 import { GenerateRecipeDto } from './dto/generate-recipe.dto';
 import { PreferencesService } from '../preferences/preferences.service';
 
+// Allergen names are mapped to the ingredient groups understood by the generator.
+const ALLERGEN_EXCLUSIONS: Record<string, string> = {
+  gluten: 'gluten',
+  lactose: 'dairy',
+  nuts: 'nuts',
+  eggs: 'eggs',
+  fish: 'fish',
+  shellfish: 'shellfish',
+  soy: 'soy',
+  sesame: 'sesame',
+  celery: 'celery',
+  mustard: 'mustard',
+  sulfites: 'sulfites',
+  lupin: 'lupin',
+  molluscs: 'molluscs',
+};
+
 @Injectable()
 export class RecipesService {
   constructor(
@@ -24,6 +41,16 @@ export class RecipesService {
 
       if (dto.excludeIngredients === undefined && prefs.excludedIngredients?.length) {
         dto.excludeIngredients = [...prefs.excludedIngredients];
+      }
+
+      // Allergens are always respected - the generator form has no allergen control.
+      if (prefs.allergens?.length) {
+        const allergenTerms = prefs.allergens.map(
+          (allergen) => ALLERGEN_EXCLUSIONS[allergen] ?? allergen,
+        );
+        dto.excludeIngredients = [
+          ...new Set([...(dto.excludeIngredients ?? []), ...allergenTerms]),
+        ];
       }
 
       if (!dto.cuisine && prefs.cuisinePreferences && prefs.cuisinePreferences.length > 0) {

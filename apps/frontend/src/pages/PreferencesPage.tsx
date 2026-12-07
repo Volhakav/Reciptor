@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
-import { AlertCircle, Check, Loader2, Plus } from 'lucide-react';
+import { AlertCircle, Check, Loader2, Plus, X } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 
 const DIET_OPTIONS = [
@@ -30,6 +30,17 @@ const ALLERGEN_OPTIONS = [
   'molluscs',
 ];
 
+const CUISINE_OPTIONS = [
+  'polish',
+  'italian',
+  'asian',
+  'mexican',
+  'french',
+  'indian',
+  'mediterranean',
+  'american',
+];
+
 interface Preferences {
   dietType?: string | null;
   allergens: string[];
@@ -47,6 +58,7 @@ export const PreferencesPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
 
   // local draft state
   const [draftDiet, setDraftDiet] = useState<string>('');
@@ -77,6 +89,7 @@ export const PreferencesPage: React.FC = () => {
   };
 
   const toggleAllergen = (allergen: string) => {
+    setJustSaved(false);
     setPrefs((prev) => ({
       ...prev,
       allergens: prev.allergens.includes(allergen)
@@ -86,6 +99,7 @@ export const PreferencesPage: React.FC = () => {
   };
 
   const toggleExcluded = (ingredient: string) => {
+    setJustSaved(false);
     setPrefs((prev) => ({
       ...prev,
       excludedIngredients: prev.excludedIngredients.includes(ingredient)
@@ -95,6 +109,7 @@ export const PreferencesPage: React.FC = () => {
   };
 
   const toggleCuisine = (cuisine: string) => {
+    setJustSaved(false);
     setPrefs((prev) => ({
       ...prev,
       cuisinePreferences: prev.cuisinePreferences.includes(cuisine)
@@ -106,6 +121,7 @@ export const PreferencesPage: React.FC = () => {
   const addDraftAllergen = () => {
     const a = draftAllergen.trim();
     if (!a || prefs.allergens.includes(a)) return;
+    setJustSaved(false);
     setPrefs((prev) => ({ ...prev, allergens: [...prev.allergens, a] }));
     setDraftAllergen('');
   };
@@ -113,6 +129,7 @@ export const PreferencesPage: React.FC = () => {
   const addDraftExcluded = () => {
     const i = draftExcluded.trim();
     if (!i || prefs.excludedIngredients.includes(i)) return;
+    setJustSaved(false);
     setPrefs((prev) => ({ ...prev, excludedIngredients: [...prev.excludedIngredients, i] }));
     setDraftExcluded('');
   };
@@ -120,6 +137,7 @@ export const PreferencesPage: React.FC = () => {
   const addDraftCuisine = () => {
     const c = draftCuisine.trim();
     if (!c || prefs.cuisinePreferences.includes(c)) return;
+    setJustSaved(false);
     setPrefs((prev) => ({ ...prev, cuisinePreferences: [...prev.cuisinePreferences, c] }));
     setDraftCuisine('');
   };
@@ -128,19 +146,36 @@ export const PreferencesPage: React.FC = () => {
     e.preventDefault();
     setSaving(true);
     try {
-      await api.put('/preferences', {
-        dietType: draftDiet || undefined,
+      const res = await api.put('/preferences', {
+        dietType: draftDiet || null,
         allergens: prefs.allergens,
         excludedIngredients: prefs.excludedIngredients,
         cuisinePreferences: prefs.cuisinePreferences,
       });
+
+      // Reflect exactly what the backend stored.
+      if (res.data) {
+        setPrefs({
+          dietType: res.data.dietType || undefined,
+          allergens: res.data.allergens || [],
+          excludedIngredients: res.data.excludedIngredients || [],
+          cuisinePreferences: res.data.cuisinePreferences || [],
+        });
+        setDraftDiet(res.data.dietType || '');
+      }
+
       setError('');
+      setJustSaved(true);
+      window.setTimeout(() => setJustSaved(false), 3000);
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to save preferences.');
     } finally {
       setSaving(false);
     }
   };
+
+  const customAllergens = prefs.allergens.filter((a) => !ALLERGEN_OPTIONS.includes(a));
+  const customCuisines = prefs.cuisinePreferences.filter((c) => !CUISINE_OPTIONS.includes(c));
 
   if (loading) {
     return (
@@ -185,7 +220,10 @@ export const PreferencesPage: React.FC = () => {
             </p>
             <select
               value={draftDiet}
-              onChange={(e) => setDraftDiet(e.target.value)}
+              onChange={(e) => {
+                setDraftDiet(e.target.value);
+                setJustSaved(false);
+              }}
               className="h-11 w-full rounded-xl border border-line-strong bg-white px-3.5 text-sm text-ink focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
             >
               <option value="">Not selected</option>
@@ -218,11 +256,33 @@ export const PreferencesPage: React.FC = () => {
                 </button>
               ))}
             </div>
+            {customAllergens.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {customAllergens.map((a) => (
+                  <button
+                    key={a}
+                    type="button"
+                    onClick={() => toggleAllergen(a)}
+                    title={`Remove ${a}`}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1.5 text-[11px] font-semibold text-brand-700 ring-1 ring-brand-200 transition-colors hover:bg-berry-50 hover:text-berry-600 hover:ring-berry-500/25"
+                  >
+                    #{a}
+                    <X className="h-3 w-3" />
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="flex gap-2 mt-2">
               <input
                 type="text"
                 value={draftAllergen}
                 onChange={(e) => setDraftAllergen(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addDraftAllergen();
+                  }
+                }}
                 placeholder="Add custom allergen…"
                 className="flex-1 h-10 rounded-xl border border-line-strong bg-white px-3 text-sm text-ink focus:border-brand-400 focus:outline-none"
               />
@@ -230,9 +290,11 @@ export const PreferencesPage: React.FC = () => {
                 <Plus className="h-3 w-3" />
               </Button>
             </div>
-            {prefs.allergens.length > 0 && (
-              <p className="text-[11px] text-muted">Active: {prefs.allergens.join(', ')}</p>
-            )}
+            <p className="text-[11px] text-muted">
+              {prefs.allergens.length > 0
+                ? `Active (${prefs.allergens.length}): ${prefs.allergens.join(', ')}`
+                : 'No allergens selected.'}
+            </p>
           </div>
 
           {/* Excluded ingredients */}
@@ -240,23 +302,35 @@ export const PreferencesPage: React.FC = () => {
             <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
               Excluded Ingredients
             </p>
-            <div className="flex flex-wrap gap-2">
-              {prefs.excludedIngredients.map((ing) => (
-                <button
-                  key={ing}
-                  type="button"
-                  onClick={() => toggleExcluded(ing)}
-                  className={`rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors ${'bg-canvas text-muted ring-1 ring-line hover:bg-canvas-2'}`}
-                >
-                  #{ing}
-                </button>
-              ))}
-            </div>
+            {prefs.excludedIngredients.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {prefs.excludedIngredients.map((ing) => (
+                  <button
+                    key={ing}
+                    type="button"
+                    onClick={() => toggleExcluded(ing)}
+                    title={`Remove ${ing}`}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1.5 text-[11px] font-semibold text-brand-700 ring-1 ring-brand-200 transition-colors hover:bg-berry-50 hover:text-berry-600 hover:ring-berry-500/25"
+                  >
+                    #{ing}
+                    <X className="h-3 w-3" />
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[11px] text-muted">No excluded ingredients yet.</p>
+            )}
             <div className="flex gap-2 mt-2">
               <input
                 type="text"
                 value={draftExcluded}
                 onChange={(e) => setDraftExcluded(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addDraftExcluded();
+                  }
+                }}
                 placeholder="e.g. nuts, dill, onion…"
                 className="flex-1 h-10 rounded-xl border border-line-strong bg-white px-3 text-sm text-ink focus:border-brand-400 focus:outline-none"
               />
@@ -272,16 +346,7 @@ export const PreferencesPage: React.FC = () => {
               Preferred Cuisines
             </p>
             <div className="flex flex-wrap gap-2">
-              {[
-                'polish',
-                'italian',
-                'asian',
-                'mexican',
-                'french',
-                'indian',
-                'mediterranean',
-                'american',
-              ].map((c) => (
+              {CUISINE_OPTIONS.map((c) => (
                 <button
                   key={c}
                   type="button"
@@ -296,11 +361,33 @@ export const PreferencesPage: React.FC = () => {
                 </button>
               ))}
             </div>
+            {customCuisines.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {customCuisines.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => toggleCuisine(c)}
+                    title={`Remove ${c}`}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1.5 text-[11px] font-semibold text-brand-700 ring-1 ring-brand-200 transition-colors hover:bg-berry-50 hover:text-berry-600 hover:ring-berry-500/25"
+                  >
+                    #{c}
+                    <X className="h-3 w-3" />
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="flex gap-2 mt-2">
               <input
                 type="text"
                 value={draftCuisine}
                 onChange={(e) => setDraftCuisine(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addDraftCuisine();
+                  }
+                }}
                 placeholder="Add cuisine…"
                 className="flex-1 h-10 rounded-xl border border-line-strong bg-white px-3 text-sm text-ink focus:border-brand-400 focus:outline-none"
               />
@@ -310,14 +397,38 @@ export const PreferencesPage: React.FC = () => {
             </div>
           </div>
 
-          <Button type="submit" loading={saving} className="w-full">
-            Save Preferences
+          {justSaved && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-leaf-200 bg-leaf-50 p-3 text-[12.5px] font-medium text-leaf-700">
+              <Check className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                Preferences saved to your account. They will be applied automatically when
+                generating recipes.
+              </span>
+            </div>
+          )}
+
+          <Button
+            type="submit"
+            loading={saving}
+            variant={justSaved ? 'soft' : 'primary'}
+            className="w-full"
+          >
+            {justSaved ? (
+              <>
+                <Check className="h-4 w-4" />
+                Saved
+              </>
+            ) : (
+              'Save Preferences'
+            )}
           </Button>
         </form>
 
         <p className="mt-4 text-[12px] text-muted">
-          Preferences are automatically applied when generating recipes — diet, allergens and
-          excluded ingredients don't need to be selected again.
+          Everything you add here is stored in your account. Come back to this page anytime to see
+          the full list and change or remove any entry. Preferences are applied automatically when
+          generating recipes — diet, allergens and excluded ingredients don't need to be selected
+          again.
         </p>
       </div>
     </div>

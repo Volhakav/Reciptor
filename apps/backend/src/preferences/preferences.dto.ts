@@ -3,7 +3,7 @@ import { IsArray, IsOptional, IsString } from 'class-validator';
 export class UpdatePreferencesDto {
   @IsOptional()
   @IsString()
-  dietType?: string;
+  dietType?: string | null;
 
   @IsOptional()
   @IsArray()
