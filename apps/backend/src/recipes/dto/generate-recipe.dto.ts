@@ -13,6 +13,8 @@ export enum DietType {
 
 export enum RecipeCategory {
   BREAKFAST = 'breakfast',
+  LUNCH = 'lunch',
+  DINNER = 'dinner',
   APPETIZER = 'appetizer',
   SOUP = 'soup',
   SALAD = 'salad',

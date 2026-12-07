@@ -136,6 +136,8 @@ export class GeminiService {
     if (!recipe.tags.season) recipe.tags.season = 'all';
     const validCategories = [
       'breakfast',
+      'lunch',
+      'dinner',
       'appetizer',
       'soup',
       'salad',
@@ -306,7 +308,7 @@ export class GeminiService {
     lines.push(
       '- Make instructions specific and varied: include times, temperatures, and techniques.',
       '- difficulty: easy (≤30 min, simple techniques), medium (30-60 min), hard (>60 min or advanced techniques).',
-      '- category MUST be one of: breakfast, appetizer, soup, salad, main_meat, main_fish, main_vegan, pasta, side, sauce, bread, dessert, drink, kids, preserves, snack.',
+      '- category MUST be one of: breakfast, lunch, dinner, appetizer, soup, salad, main_meat, main_fish, main_vegan, pasta, side, sauce, bread, dessert, drink, kids, preserves, snack.',
       '- cuisine MUST be one of: polish, italian, asian, mexican, french, indian, mediterranean, american, other.',
       '- tags MUST use only the listed enum values for each dimension (diet, time, difficulty, cuisine, occasion, season).',
       '- tags.time: choose based on prepTimeMinutes (under_15 if ≤15, under_30 if ≤30, under_60 if ≤60, over_60 if >60).',

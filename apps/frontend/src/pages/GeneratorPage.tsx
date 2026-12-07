@@ -517,6 +517,8 @@ export const GeneratorPage: React.FC = () => {
                     >
                       <option value="">Any</option>
                       <option value="breakfast">Breakfast</option>
+                      <option value="lunch">Lunch</option>
+                      <option value="dinner">Dinner</option>
                       <option value="appetizer">Appetizer</option>
                       <option value="soup">Soup</option>
                       <option value="salad">Salad</option>
