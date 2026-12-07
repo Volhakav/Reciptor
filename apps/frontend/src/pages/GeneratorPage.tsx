@@ -94,6 +94,21 @@ export const GeneratorPage: React.FC = () => {
       .catch(() => {});
   }, []);
 
+  // Load user preferences so the generator form is consistent with account settings
+  useEffect(() => {
+    api
+      .get('/preferences')
+      .then((res) => {
+        const data = res.data || {};
+        if (data.dietType) setDietType(data.dietType);
+        if (data.cuisinePreferences?.[0]) setCuisine(data.cuisinePreferences[0]);
+        if (data.excludedIngredients?.length) {
+          setExcludeIngredients(data.excludedIngredients.join(', '));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const handleAddIngredient = (e: React.FormEvent) => {
     e.preventDefault();
     if (ingredientInput.trim() && !ingredients.includes(ingredientInput.trim())) {
