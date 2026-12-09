@@ -2,6 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { collectPantryNames, computeMatch, isInPantry } from '../lib/matchScore';
 import {
+  CATEGORY_OPTIONS,
+  CUISINE_OPTIONS,
+  DIET_OPTIONS,
+  categoryLabel,
+  dietLabel,
+  difficultyLabel,
+  difficultyStars,
+} from '../lib/recipeOptions';
+import {
   AlertCircle,
   Check,
   ChefHat,
@@ -51,13 +60,6 @@ interface RecipeResult {
   ingredients: Array<{ name: string; amount: number; unit: string; inPantry?: boolean }>;
   instructions: Array<{ step: number; title: string; text: string }>;
 }
-
-const DIETS = [
-  { value: 'weight_loss', emoji: '🔥', title: 'Weight loss', hint: 'Calorie deficit' },
-  { value: 'weight_gain', emoji: '💪', title: 'Muscle gain', hint: 'High protein' },
-  { value: 'keto', emoji: '🥑', title: 'Keto', hint: 'Low carb' },
-  { value: 'balanced', emoji: '🥗', title: 'Balanced', hint: 'Everyday meal' },
-];
 
 const SUGGESTIONS = ['tomato', 'garlic', 'eggs', 'rice', 'avocado', 'mushrooms', 'salmon'];
 
@@ -431,7 +433,7 @@ export const GeneratorPage: React.FC = () => {
             <div className="mt-5 space-y-2.5">
               <p className="text-[11px] font-bold uppercase tracking-wider text-muted">Diet goal</p>
               <div className="grid grid-cols-2 gap-2">
-                {DIETS.map((diet) => {
+                {DIET_OPTIONS.map((diet) => {
                   const active = dietType === diet.value;
                   return (
                     <button
@@ -459,7 +461,7 @@ export const GeneratorPage: React.FC = () => {
                         </span>
                       </span>
                       <span className="mt-2 block text-[12.5px] font-bold text-ink">
-                        {diet.title}
+                        {diet.label}
                       </span>
                       <span className="block text-[10.5px] text-muted">{diet.hint}</span>
                     </button>
@@ -516,24 +518,11 @@ export const GeneratorPage: React.FC = () => {
                       className="h-11 w-full rounded-xl border border-line-strong bg-white px-3.5 text-sm text-ink focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
                     >
                       <option value="">Any</option>
-                      <option value="breakfast">Breakfast</option>
-                      <option value="lunch">Lunch</option>
-                      <option value="dinner">Dinner</option>
-                      <option value="appetizer">Appetizer</option>
-                      <option value="soup">Soup</option>
-                      <option value="salad">Salad</option>
-                      <option value="main_meat">Main Course (Meat)</option>
-                      <option value="main_fish">Main Course (Fish)</option>
-                      <option value="main_vegan">Main Course (Vegan)</option>
-                      <option value="pasta">Pasta, Grains & Rice</option>
-                      <option value="side">Side Dish</option>
-                      <option value="sauce">Sauces & Dips</option>
-                      <option value="bread">Bread</option>
-                      <option value="dessert">Desserts & Baking</option>
-                      <option value="drink">Drinks & Cocktails</option>
-                      <option value="kids">For Children</option>
-                      <option value="preserves">Preserves</option>
-                      <option value="snack">Snack</option>
+                      {CATEGORY_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
                     </select>
                   </label>
 
@@ -543,11 +532,17 @@ export const GeneratorPage: React.FC = () => {
                     </span>
                     <input
                       type="text"
+                      list="generator-cuisine-options"
                       value={cuisine}
                       onChange={(e) => setCuisine(e.target.value)}
                       placeholder="e.g. Italian, Asian, Mexican"
                       className="h-11 w-full rounded-xl border border-line-strong bg-white px-3.5 text-sm text-ink placeholder:text-muted/55 transition-all focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
                     />
+                    <datalist id="generator-cuisine-options">
+                      {CUISINE_OPTIONS.map((option) => (
+                        <option key={option} value={option} />
+                      ))}
+                    </datalist>
                   </label>
 
                   <label className="block">
@@ -644,11 +639,11 @@ export const GeneratorPage: React.FC = () => {
                       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
                       <div className="absolute bottom-3 left-3 flex flex-wrap gap-1.5">
                         <span className="rounded-full bg-white/95 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide text-brand-700 shadow-xs">
-                          {DIETS.find((d) => d.value === dietType)?.title ?? dietType}
+                          {dietLabel(dietType)}
                         </span>
                         {recipe.category && (
                           <span className="rounded-full bg-white/95 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide text-ink shadow-xs">
-                            {recipe.category}
+                            {categoryLabel(recipe.category)}
                           </span>
                         )}
                         <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide text-ink shadow-xs">
@@ -785,11 +780,7 @@ export const GeneratorPage: React.FC = () => {
                       {recipe.servings ? <span>· {recipe.servings} servings</span> : null}
                       {recipe.difficulty && (
                         <span className="ml-auto rounded-full bg-white px-2.5 py-0.5 text-[10.5px] font-bold text-ink ring-1 ring-line">
-                          {recipe.difficulty === 'easy'
-                            ? '⭐ Easy'
-                            : recipe.difficulty === 'medium'
-                              ? '⭐⭐ Medium'
-                              : '⭐⭐⭐ Hard'}
+                          {difficultyStars(recipe.difficulty)} {difficultyLabel(recipe.difficulty)}
                         </span>
                       )}
                     </div>

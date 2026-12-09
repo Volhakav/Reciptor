@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { AlertCircle, ChefHat, Loader2 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
+import { CATEGORY_OPTIONS, categoryLabel } from '../lib/recipeOptions';
 
 interface SavedRecipeItem {
   id: string;
@@ -24,27 +25,6 @@ interface CategoryGroup {
   icon: string;
   recipes: SavedRecipeItem[];
 }
-
-const CATEGORY_MAP: Record<string, { label: string; icon: string }> = {
-  breakfast: { label: 'Breakfast', icon: '🍳' },
-  lunch: { label: 'Lunch', icon: '🍱' },
-  dinner: { label: 'Dinner', icon: '🍽️' },
-  appetizer: { label: 'Appetizers & Snacks', icon: '🥪' },
-  soup: { label: 'Soups', icon: '🍲' },
-  salad: { label: 'Salads', icon: '🥗' },
-  main_meat: { label: 'Main Courses (Meat)', icon: '🥩' },
-  main_fish: { label: 'Main Courses (Fish)', icon: '🐟' },
-  main_vegan: { label: 'Main Courses (Vegan)', icon: '🌱' },
-  pasta: { label: 'Pasta, Grains & Rice', icon: '🍝' },
-  side: { label: 'Side Dishes', icon: '🥔' },
-  sauce: { label: 'Sauces & Dips', icon: '🧂' },
-  bread: { label: 'Bread', icon: '🍞' },
-  dessert: { label: 'Desserts & Baking', icon: '🍰' },
-  drink: { label: 'Drinks & Cocktails', icon: '🍹' },
-  kids: { label: 'For Children', icon: '👶' },
-  preserves: { label: 'Preserves', icon: '🫙' },
-  snack: { label: 'Snacks', icon: '🥜' },
-};
 
 export const CategoryBrowsePage: React.FC = () => {
   const navigate = useNavigate();
@@ -69,11 +49,11 @@ export const CategoryBrowsePage: React.FC = () => {
         return acc;
       }, {});
 
-      const categoryList: CategoryGroup[] = Object.entries(CATEGORY_MAP).map(([key, info]) => ({
-        key,
-        label: info.label,
-        icon: info.icon,
-        recipes: grouped[key] || [],
+      const categoryList: CategoryGroup[] = CATEGORY_OPTIONS.map((option) => ({
+        key: option.value,
+        label: categoryLabel(option.value),
+        icon: option.icon,
+        recipes: grouped[option.value] || [],
       }));
 
       setCategories(categoryList);

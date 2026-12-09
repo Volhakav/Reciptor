@@ -13,6 +13,16 @@ import {
 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { collectPantryNames, computeMatch } from '../lib/matchScore';
+import {
+  CATEGORY_OPTIONS,
+  DIFFICULTY_OPTIONS,
+  HISTORY_SORT_OPTIONS,
+  MAX_TIME_OPTIONS,
+  categoryLabel,
+  dietLabel,
+  difficultyLabel,
+  difficultyStars,
+} from '../lib/recipeOptions';
 import { cn } from '../lib/cn';
 
 interface HistoryRecipe {
@@ -261,14 +271,11 @@ export const HistoryPage: React.FC = () => {
                   className="h-10 w-full rounded-xl border border-line-strong bg-white px-3 text-sm text-ink focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500/15"
                 >
                   <option value="">All</option>
-                  <option value="breakfast">Breakfast</option>
-                  <option value="lunch">Lunch</option>
-                  <option value="dinner">Dinner</option>
-                  <option value="snack">Snack</option>
-                  <option value="dessert">Dessert</option>
-                  <option value="soup">Soup</option>
-                  <option value="salad">Salad</option>
-                  <option value="side">Side</option>
+                  {CATEGORY_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
                 </select>
               </label>
 
@@ -278,18 +285,18 @@ export const HistoryPage: React.FC = () => {
                   Difficulty
                 </span>
                 <div className="flex flex-wrap gap-1.5">
-                  {['easy', 'medium', 'hard'].map((d) => (
+                  {DIFFICULTY_OPTIONS.map((option) => (
                     <button
-                      key={d}
-                      onClick={() => toggleDifficulty(d)}
+                      key={option.value}
+                      onClick={() => toggleDifficulty(option.value)}
                       className={cn(
-                        'rounded-full px-3 py-1.5 text-[11px] font-semibold capitalize transition-colors',
-                        filterDifficulty.includes(d)
+                        'rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors',
+                        filterDifficulty.includes(option.value)
                           ? 'bg-brand-500 text-white'
                           : 'bg-canvas text-muted ring-1 ring-line hover:bg-canvas-2',
                       )}
                     >
-                      {d}
+                      {option.label}
                     </button>
                   ))}
                 </div>
@@ -329,10 +336,11 @@ export const HistoryPage: React.FC = () => {
                   className="h-10 w-full rounded-xl border border-line-strong bg-white px-3 text-sm text-ink focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500/15"
                 >
                   <option value="">Any</option>
-                  <option value="15">≤ 15 min</option>
-                  <option value="30">≤ 30 min</option>
-                  <option value="45">≤ 45 min</option>
-                  <option value="60">≤ 60 min</option>
+                  {MAX_TIME_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
                 </select>
               </label>
 
@@ -347,10 +355,13 @@ export const HistoryPage: React.FC = () => {
                   className="h-10 w-full rounded-xl border border-line-strong bg-white px-3 text-sm text-ink focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500/15"
                 >
                   <option value="newest">Newest first</option>
-                  <option value="match">Best match</option>
-                  <option value="time">Fastest first</option>
-                  <option value="difficulty">Easiest first</option>
-                  <option value="name">Name A-Z</option>
+                  {HISTORY_SORT_OPTIONS.filter((option) => option.value !== 'newest').map(
+                    (option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ),
+                  )}
                 </select>
               </label>
             </div>
@@ -439,11 +450,11 @@ export const HistoryPage: React.FC = () => {
                             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                           />
                           <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-brand-700 shadow-xs">
-                            {recipe.dietType.replace('_', ' ')}
+                            {dietLabel(recipe.dietType)}
                           </span>
                           {recipe.category && (
                             <span className="absolute right-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-ink shadow-xs">
-                              {recipe.category}
+                              {categoryLabel(recipe.category)}
                             </span>
                           )}
                           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 to-transparent" />
@@ -541,11 +552,8 @@ export const HistoryPage: React.FC = () => {
                             </span>
                             {recipe.difficulty && (
                               <span className="rounded-full bg-canvas px-2 py-0.5 text-[10px] font-bold text-ink ring-1 ring-line">
-                                {recipe.difficulty === 'easy'
-                                  ? '⭐ Easy'
-                                  : recipe.difficulty === 'medium'
-                                    ? '⭐⭐ Medium'
-                                    : '⭐⭐⭐ Hard'}
+                                {difficultyStars(recipe.difficulty)}{' '}
+                                {difficultyLabel(recipe.difficulty)}
                               </span>
                             )}
                           </span>

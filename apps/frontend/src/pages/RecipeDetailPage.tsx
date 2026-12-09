@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { collectPantryNames, isInPantry } from '../lib/matchScore';
+import { dietLabel } from '../lib/recipeOptions';
 import {
   AlertCircle,
   ArrowLeft,
@@ -32,9 +33,6 @@ interface RecipeDetail {
   ingredients: Array<{ name: string; amount: number; unit: string }>;
   instructions: Array<{ step: number; title: string; text: string }>;
 }
-
-const dietLabel = (value: string) =>
-  value.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
 export const RecipeDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();

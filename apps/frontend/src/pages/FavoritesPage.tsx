@@ -1,5 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { collectPantryNames, computeMatch } from '../lib/matchScore';
+import {
+  CATEGORY_OPTIONS,
+  FAVORITES_SORT_OPTIONS,
+  categoryLabel,
+  dietLabel,
+  difficultyLabel,
+  difficultyStars,
+} from '../lib/recipeOptions';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { ArrowRight, Bookmark, ChefHat, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
@@ -34,9 +42,6 @@ interface SavedRecipeItem {
     instructions: Array<{ step: number; title: string; text: string }>;
   };
 }
-
-const dietLabel = (value: string) =>
-  value.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
 export const FavoritesPage: React.FC = () => {
   const [favorites, setFavorites] = useState<SavedRecipeItem[]>([]);
@@ -183,14 +188,11 @@ export const FavoritesPage: React.FC = () => {
             className="h-9 rounded-xl border border-line-strong bg-white px-3 text-xs text-ink focus:border-brand-400 focus:outline-none"
           >
             <option value="">All categories</option>
-            <option value="breakfast">Breakfast</option>
-            <option value="lunch">Lunch</option>
-            <option value="dinner">Dinner</option>
-            <option value="snack">Snack</option>
-            <option value="dessert">Dessert</option>
-            <option value="soup">Soup</option>
-            <option value="salad">Salad</option>
-            <option value="side">Side</option>
+            {CATEGORY_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
           </select>
 
           <select
@@ -198,10 +200,11 @@ export const FavoritesPage: React.FC = () => {
             onChange={(e) => setSortBy(e.target.value as any)}
             className="h-9 rounded-xl border border-line-strong bg-white px-3 text-xs text-ink focus:border-brand-400 focus:outline-none"
           >
-            <option value="newest">Newest first</option>
-            <option value="time">Fastest first</option>
-            <option value="difficulty">Easiest first</option>
-            <option value="name">Name A-Z</option>
+            {FAVORITES_SORT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -284,7 +287,7 @@ export const FavoritesPage: React.FC = () => {
                         </span>
                         {recipe.category && (
                           <span className="absolute right-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-ink shadow-xs">
-                            {recipe.category}
+                            {categoryLabel(recipe.category)}
                           </span>
                         )}
                         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 to-transparent" />
@@ -388,11 +391,8 @@ export const FavoritesPage: React.FC = () => {
                           </span>
                           {recipe.difficulty && (
                             <span className="rounded-full bg-canvas px-2 py-0.5 text-[10px] font-bold text-ink ring-1 ring-line">
-                              {recipe.difficulty === 'easy'
-                                ? '⭐ Easy'
-                                : recipe.difficulty === 'medium'
-                                  ? '⭐⭐ Medium'
-                                  : '⭐⭐⭐ Hard'}
+                              {difficultyStars(recipe.difficulty)}{' '}
+                              {difficultyLabel(recipe.difficulty)}
                             </span>
                           )}
                         </span>

@@ -2,44 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { AlertCircle, Check, Loader2, Plus, X } from 'lucide-react';
 import { Button } from '../components/ui/Button';
-
-const DIET_OPTIONS = [
-  { value: 'weight_loss', label: 'Weight Loss' },
-  { value: 'weight_gain', label: 'Muscle Gain' },
-  { value: 'keto', label: 'Keto' },
-  { value: 'balanced', label: 'Balanced' },
-  { value: 'vegan', label: 'Vegan' },
-  { value: 'vegetarian', label: 'Vegetarian' },
-  { value: 'gluten_free', label: 'Gluten-Free' },
-  { value: 'lactose_free', label: 'Lactose-Free' },
-];
-
-const ALLERGEN_OPTIONS = [
-  'gluten',
-  'lactose',
-  'nuts',
-  'eggs',
-  'fish',
-  'shellfish',
-  'soy',
-  'celery',
-  'mustard',
-  'sesame',
-  'sulfites',
-  'lupin',
-  'molluscs',
-];
-
-const CUISINE_OPTIONS = [
-  'polish',
-  'italian',
-  'asian',
-  'mexican',
-  'french',
-  'indian',
-  'mediterranean',
-  'american',
-];
+import { ALLERGEN_OPTIONS, CUISINE_OPTIONS, DIET_OPTIONS } from '../lib/recipeOptions';
 
 interface Preferences {
   dietType?: string | null;
@@ -165,8 +128,9 @@ export const PreferencesPage: React.FC = () => {
       }
 
       setError('');
+      // Keep the confirmation visible until the user edits something or
+      // reloads the page, so it is clearly visible that the save succeeded.
       setJustSaved(true);
-      window.setTimeout(() => setJustSaved(false), 3000);
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to save preferences.');
     } finally {
