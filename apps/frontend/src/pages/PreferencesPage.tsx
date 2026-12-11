@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
+import { getErrorMessage } from '../lib/errors';
 import { AlertCircle, Check, Loader2, Plus, X } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { ALLERGEN_OPTIONS, CUISINE_OPTIONS, DIET_OPTIONS } from '../lib/recipeOptions';
@@ -30,26 +31,29 @@ export const PreferencesPage: React.FC = () => {
   const [draftCuisine, setDraftCuisine] = useState<string>('');
 
   useEffect(() => {
-    fetchPrefs();
-  }, []);
-
-  const fetchPrefs = async () => {
-    try {
-      setLoading(true);
-      const res = await api.get('/preferences');
-      setPrefs({
-        dietType: res.data.dietType || undefined,
-        allergens: res.data.allergens || [],
-        excludedIngredients: res.data.excludedIngredients || [],
-        cuisinePreferences: res.data.cuisinePreferences || [],
+    let active = true;
+    api
+      .get<Preferences>('/preferences')
+      .then((res) => {
+        if (!active) return;
+        setPrefs({
+          dietType: res.data.dietType || undefined,
+          allergens: res.data.allergens || [],
+          excludedIngredients: res.data.excludedIngredients || [],
+          cuisinePreferences: res.data.cuisinePreferences || [],
+        });
+        setDraftDiet(res.data.dietType || '');
+      })
+      .catch((err) => {
+        if (active) setError(getErrorMessage(err, 'Failed to load preferences.'));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
-      setDraftDiet(res.data.dietType || '');
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to load preferences.');
-    } finally {
-      setLoading(false);
-    }
-  };
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const toggleAllergen = (allergen: string) => {
     setJustSaved(false);
@@ -109,7 +113,7 @@ export const PreferencesPage: React.FC = () => {
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await api.put('/preferences', {
+      const res = await api.put<Preferences>('/preferences', {
         dietType: draftDiet || null,
         allergens: prefs.allergens,
         excludedIngredients: prefs.excludedIngredients,
@@ -131,8 +135,8 @@ export const PreferencesPage: React.FC = () => {
       // Keep the confirmation visible until the user edits something or
       // reloads the page, so it is clearly visible that the save succeeded.
       setJustSaved(true);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to save preferences.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to save preferences.'));
     } finally {
       setSaving(false);
     }

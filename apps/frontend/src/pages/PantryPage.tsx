@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { api } from '../api/client';
+import { getErrorMessage } from '../lib/errors';
 import { AlertCircle, ChefHat, Loader2, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Field';
@@ -50,30 +51,43 @@ export const PantryPage: React.FC = () => {
 
   const fetchItems = useCallback(async () => {
     try {
-      setLoading(true);
-      setError('');
       const res = await api.get('/pantry');
       setItems(res.data || []);
-    } catch (err: any) {
+      setError('');
+    } catch (err) {
       console.error(err);
-      setError(err.response?.data?.message || 'Failed to load pantry.');
+      setError(getErrorMessage(err, 'Failed to load pantry.'));
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchItems();
-  }, [fetchItems]);
+    let active = true;
+    api
+      .get('/pantry')
+      .then((res) => {
+        if (!active) return;
+        setItems(res.data || []);
+        setError('');
+      })
+      .catch((err) => {
+        console.error(err);
+        if (active) setError(getErrorMessage(err, 'Failed to load pantry.'));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // debounced product search
   useEffect(() => {
-    if (query.trim().length < 2) {
-      setSuggestions([]);
-      return;
-    }
-    setSearching(true);
+    if (query.trim().length < 2) return;
     const handle = setTimeout(async () => {
+      setSearching(true);
       try {
         const res = await api.get('/products', { params: { q: query.trim(), limit: 10 } });
         setSuggestions(res.data || []);
@@ -109,9 +123,9 @@ export const PantryPage: React.FC = () => {
         notes: addNotes.trim() || undefined,
       });
       await fetchItems();
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setError(err.response?.data?.message || 'Failed to add item.');
+      setError(getErrorMessage(err, 'Failed to add item.'));
     } finally {
       setSelectedProduct(null);
       setAdding(false);
@@ -122,9 +136,9 @@ export const PantryPage: React.FC = () => {
     try {
       await api.delete(`/pantry/${id}`);
       setItems((prev) => prev.filter((i) => i.id !== id));
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setError(err.response?.data?.message || 'Failed to delete item.');
+      setError(getErrorMessage(err, 'Failed to delete item.'));
     }
   };
 
@@ -144,9 +158,9 @@ export const PantryPage: React.FC = () => {
       });
       setEditingId(null);
       await fetchItems();
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setError(err.response?.data?.message || 'Failed to update item.');
+      setError(getErrorMessage(err, 'Failed to update item.'));
     } finally {
       setSavingEdit(false);
     }
@@ -158,9 +172,9 @@ export const PantryPage: React.FC = () => {
     try {
       const res = await api.post('/products', { name });
       openAddModal(res.data);
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setError(err.response?.data?.message || 'Failed to create product.');
+      setError(getErrorMessage(err, 'Failed to create product.'));
     }
   };
 
@@ -230,7 +244,14 @@ export const PantryPage: React.FC = () => {
                 <input
                   type="text"
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setQuery(value);
+                    if (value.trim().length < 2) {
+                      setSuggestions([]);
+                      setSearching(false);
+                    }
+                  }}
                   onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
                   onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
                   placeholder="Search products (e.g. tomato, chicken)…"

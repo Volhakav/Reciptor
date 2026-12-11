@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
+import { getErrorMessage } from '../lib/errors';
 import { AlertCircle, Loader2, Move, Plus, Trash2 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 
@@ -10,6 +11,10 @@ interface ShoppingListItem {
   unit?: string | null;
   checked: boolean;
   addedAt: string;
+}
+
+interface ShoppingListResponse {
+  items?: ShoppingListItem[];
 }
 
 export const ShoppingListPage: React.FC = () => {
@@ -23,30 +28,34 @@ export const ShoppingListPage: React.FC = () => {
 
   const UNITS = ['g', 'kg', 'ml', 'l', 'pcs', 'cups', 'tbsp', 'tsp'];
 
-  useEffect(() => {
-    fetchList();
-  }, []);
-
-  const fetchList = async () => {
+  const fetchList = useCallback(async () => {
     try {
-      setLoading(true);
-      const res = await api.get('/shopping-list');
-      setItems(
-        (res.data.items || []).map((item: any) => ({
-          id: item.id,
-          productName: item.productName,
-          amount: item.amount,
-          unit: item.unit,
-          checked: item.checked,
-          addedAt: item.addedAt,
-        })),
-      );
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to load shopping list.');
+      const res = await api.get<ShoppingListResponse>('/shopping-list');
+      setItems(res.data.items ?? []);
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to load shopping list.'));
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get<ShoppingListResponse>('/shopping-list')
+      .then((res) => {
+        if (active) setItems(res.data.items ?? []);
+      })
+      .catch((err) => {
+        if (active) setError(getErrorMessage(err, 'Failed to load shopping list.'));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const addItem = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,8 +71,8 @@ export const ShoppingListPage: React.FC = () => {
       setNewAmount('');
       setNewUnit('');
       await fetchList();
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to add item.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to add item.'));
     } finally {
       setAdding(false);
     }
@@ -82,8 +91,8 @@ export const ShoppingListPage: React.FC = () => {
     try {
       await api.delete(`/shopping-list/items/${id}`);
       await fetchList();
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to remove item.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to remove item.'));
     }
   };
 
@@ -91,8 +100,8 @@ export const ShoppingListPage: React.FC = () => {
     try {
       await api.post(`/shopping-list/items/${id}/move-to-pantry`);
       await fetchList();
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to move item to pantry.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to move item to pantry.'));
     }
   };
 
@@ -101,8 +110,8 @@ export const ShoppingListPage: React.FC = () => {
     try {
       await api.delete('/shopping-list');
       await fetchList();
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to clear list.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to clear list.'));
     }
   };
 
