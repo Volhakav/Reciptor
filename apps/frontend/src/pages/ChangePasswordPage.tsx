@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../api/client';
+import { getErrorMessage } from '../lib/errors';
 import { AlertCircle, ArrowLeft, CheckCircle2, KeyRound, Lock } from 'lucide-react';
 import { AuthShell } from '../components/AuthShell';
 import { Logo } from '../components/ui/Logo';
@@ -42,9 +43,9 @@ export const ChangePasswordPage: React.FC = () => {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setError(err.response?.data?.message || 'Failed to change password. Please try again.');
+      setError(getErrorMessage(err, 'Failed to change password. Please try again.'));
     } finally {
       setLoading(false);
     }

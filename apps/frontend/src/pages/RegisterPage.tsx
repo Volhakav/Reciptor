@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../api/client';
+import { getErrorMessage } from '../lib/errors';
 import { AlertCircle } from 'lucide-react';
 import { StepIndicator } from '../components/register/StepIndicator';
 import { Step1PersonalInfo } from '../components/register/Step1PersonalInfo';
@@ -59,9 +60,9 @@ export const RegisterPage: React.FC = () => {
       });
 
       navigate('/register/success');
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setError(err.response?.data?.message || 'Registration failed. Please check your inputs.');
+      setError(getErrorMessage(err, 'Registration failed. Please check your inputs.'));
       setStep(3);
     } finally {
       setLoading(false);
