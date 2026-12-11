@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../api/client';
-import { useAuth } from '../context/AuthContext';
+import { getErrorMessage } from '../lib/errors';
+import { useAuth } from '../context/auth-context';
 import { AlertCircle, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { AuthShell } from '../components/AuthShell';
 import { Logo } from '../components/ui/Logo';
@@ -28,9 +29,9 @@ export const LoginPage: React.FC = () => {
       const { user, token } = response.data;
       login(token, user);
       navigate('/');
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setError(err.response?.data?.message || 'Invalid email or password. Please try again.');
+      setError(getErrorMessage(err, 'Invalid email or password. Please try again.'));
     } finally {
       setLoading(false);
     }
