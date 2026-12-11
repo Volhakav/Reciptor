@@ -1,10 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { ShoppingListItem } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import {
-  AddShoppingListItemDto,
-  CreateShoppingListDto,
-  UpdateShoppingListItemDto,
-} from './shopping-list.dto';
+import { AddShoppingListItemDto, UpdateShoppingListItemDto } from './shopping-list.dto';
 
 @Injectable()
 export class ShoppingListService {
@@ -34,7 +31,7 @@ export class ShoppingListService {
     const list = await this.getOrCreateDefaultList(userId);
 
     // Sumuj te same produkty (po nazwie i jednostce)
-    const merged = list.items.reduce<Record<string, any>>((acc, item) => {
+    const merged = list.items.reduce<Record<string, ShoppingListItem>>((acc, item) => {
       const key = `${item.productName}|${item.unit || ''}`;
       if (!acc[key]) {
         acc[key] = { ...item, amount: item.amount ?? 0 };
