@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { AuthenticatedRequest } from '../auth/types/authenticated-request';
 import { GenerateRecipeDto } from './dto/generate-recipe.dto';
 import { RecipesService } from './recipes.service';
 
@@ -9,14 +10,14 @@ export class RecipesController {
 
   @Post('generate')
   @UseGuards(JwtAuthGuard)
-  generate(@Body() dto: GenerateRecipeDto, @Req() req: any) {
+  generate(@Body() dto: GenerateRecipeDto, @Req() req: AuthenticatedRequest) {
     return this.recipesService.generate(dto, req.user.id);
   }
 
   @Get('history')
   @UseGuards(JwtAuthGuard)
   getHistory(
-    @Req() req: any,
+    @Req() req: AuthenticatedRequest,
     @Query('page') page: string = '1',
     @Query('limit') limit: string = '12',
   ) {
@@ -27,7 +28,11 @@ export class RecipesController {
 
   @Get('favorites')
   @UseGuards(JwtAuthGuard)
-  getFavorites(@Req() req, @Query('page') page: string = '1', @Query('limit') limit: string = '6') {
+  getFavorites(
+    @Req() req: AuthenticatedRequest,
+    @Query('page') page: string = '1',
+    @Query('limit') limit: string = '6',
+  ) {
     const pageNum = parseInt(page, 10) || 1;
     const limitNum = parseInt(limit, 10) || 6;
     return this.recipesService.getFavorites(req.user.id, pageNum, limitNum);
@@ -41,7 +46,7 @@ export class RecipesController {
 
   @Post(':id/save')
   @UseGuards(JwtAuthGuard)
-  saveToFavorites(@Param('id') recipeId: string, @Req() req) {
+  saveToFavorites(@Param('id') recipeId: string, @Req() req: AuthenticatedRequest) {
     return this.recipesService.saveToFavorites(req.user.id, recipeId);
   }
 }
