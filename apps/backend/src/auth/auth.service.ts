@@ -47,7 +47,7 @@ export class AuthService {
     });
 
     const token = await this.jwtService.signAsync({ sub: user.id, email: user.email });
-    const { passwordHash, ...userWithoutPassword } = user;
+    const { passwordHash: _passwordHash, ...userWithoutPassword } = user;
 
     return { user: userWithoutPassword, token };
   }
@@ -115,7 +115,7 @@ export class AuthService {
       throw new UnauthorizedException('Not valid email or password');
     }
     const token = await this.jwtService.signAsync({ sub: user.id, email: user.email });
-    const { passwordHash, ...userWithoutPassword } = user;
+    const { passwordHash: _passwordHash, ...userWithoutPassword } = user;
     return { user: userWithoutPassword, token };
   }
 }
