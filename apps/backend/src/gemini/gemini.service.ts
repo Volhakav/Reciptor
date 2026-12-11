@@ -1,6 +1,47 @@
 import { Injectable } from '@nestjs/common';
 import { GoogleGenAI } from '@google/genai';
 import { GenerateRecipeDto } from '../recipes/dto/generate-recipe.dto';
+import {
+  AiRecipePayload,
+  AiRecipeResponse,
+  GeneratedRecipe,
+  RecipeIngredient,
+  RecipeInstruction,
+} from '../recipes/recipe.types';
+
+interface GroqChoice {
+  message?: { content?: string };
+}
+
+interface GroqResponse {
+  choices?: GroqChoice[];
+}
+
+interface PexelsPhoto {
+  src?: { large?: string; medium?: string; original?: string };
+}
+
+interface PexelsResponse {
+  photos?: PexelsPhoto[];
+}
+
+interface UnsplashPhoto {
+  urls?: { regular?: string; small?: string; full?: string };
+}
+
+interface UnsplashResponse {
+  results?: UnsplashPhoto[];
+}
+
+interface MealDbMeal {
+  idMeal?: string;
+  strMeal?: string;
+  strMealThumb?: string;
+}
+
+interface MealDbResponse {
+  meals?: MealDbMeal[] | null;
+}
 
 @Injectable()
 export class GeminiService {
@@ -23,14 +64,14 @@ export class GeminiService {
     }
   }
 
-  async generateRecipe(dto: GenerateRecipeDto): Promise<any[]> {
+  async generateRecipe(dto: GenerateRecipeDto): Promise<GeneratedRecipe[]> {
     const groqKey = process.env.GROQ_API_KEY;
     const geminiKey = process.env.GEMINI_API_KEY;
 
     // Excluded ingredients must never be offered to the model as "available".
     const effectiveDto = this.withoutExcludedInputs(dto);
 
-    let recipes: any[] = [];
+    let recipes: GeneratedRecipe[] = [];
 
     // 1. Try Groq (free, fast, stable) first.
     if (groqKey && groqKey.trim().length > 0) {
@@ -89,21 +130,21 @@ export class GeminiService {
   }
 
   /** Normalizes AI response into an array of recipes. */
-  private normalizeRecipes(result: any): any[] {
+  private normalizeRecipes(result: AiRecipePayload | null): GeneratedRecipe[] {
     if (!result) return [];
+    if (Array.isArray(result)) {
+      return result.filter((r) => r && r.title);
+    }
     if (Array.isArray(result.recipes)) {
-      return result.recipes.filter((r: any) => r && r.title);
+      return result.recipes.filter((r) => r && r.title);
     }
     if (result.title) {
-      return [result];
-    }
-    if (Array.isArray(result)) {
-      return result.filter((r: any) => r && r.title);
+      return [result as GeneratedRecipe];
     }
     return [];
   }
 
-  private validateRecipe(recipe: any, dto: GenerateRecipeDto): void {
+  private validateRecipe(recipe: GeneratedRecipe, dto: GenerateRecipeDto): void {
     if (!recipe || typeof recipe !== 'object') throw new Error('Recipe is not an object');
     if (!recipe.title || typeof recipe.title !== 'string') throw new Error('Missing title');
     if (!Array.isArray(recipe.ingredients) || recipe.ingredients.length === 0)
@@ -186,34 +227,39 @@ export class GeminiService {
   }
 
   private async tryGenerateWithRetry(
-    fn: () => Promise<any>,
+    fn: () => Promise<AiRecipePayload>,
     label: string,
     dto: GenerateRecipeDto,
-  ): Promise<any> {
+  ): Promise<AiRecipePayload | null> {
     const MAX_RETRIES = 3;
     const DELAYS = [1000, 2000, 4000];
     for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
       try {
         const result = await fn();
         if (result && typeof result === 'object') {
-          // Accept either { recipes: [...] } or a single recipe { title: ... }
-          const hasRecipes = Array.isArray(result.recipes) && result.recipes.length > 0;
-          const hasTitle = !!result.title;
-          if (hasRecipes || hasTitle) {
-            // Validate each recipe.
-            const toValidate = hasRecipes ? result.recipes : [result];
-            for (const r of toValidate) this.validateRecipe(r, dto);
+          // Accept either { recipes: [...] } or a single recipe { title: ... }.
+          const single = result as AiRecipeResponse;
+          const candidates: GeneratedRecipe[] = Array.isArray(result)
+            ? result
+            : Array.isArray(single.recipes)
+              ? single.recipes
+              : single.title
+                ? [single as GeneratedRecipe]
+                : [];
+          if (candidates.length > 0) {
+            for (const r of candidates) this.validateRecipe(r, dto);
             return result;
           }
         }
       } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
         const isRateLimit =
-          error?.message?.includes('429') ||
-          error?.message?.includes('rate_limit') ||
-          error?.message?.includes('Too Many Requests');
+          message.includes('429') ||
+          message.includes('rate_limit') ||
+          message.includes('Too Many Requests');
         console.warn(
           `[GeminiService] ${label} attempt ${attempt + 1}/${MAX_RETRIES} failed:`,
-          error?.message || error,
+          message,
         );
         if (isRateLimit && attempt < MAX_RETRIES - 1) {
           // Wait longer for rate limit reset.
@@ -330,7 +376,7 @@ export class GeminiService {
     return lines.join('\\n');
   }
 
-  private async generateWithGroq(dto: GenerateRecipeDto, apiKey: string): Promise<any> {
+  private async generateWithGroq(dto: GenerateRecipeDto, apiKey: string): Promise<AiRecipePayload> {
     const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -349,13 +395,13 @@ export class GeminiService {
       throw new Error(`Groq HTTP ${response.status}: ${await response.text()}`);
     }
 
-    const data: any = await response.json();
+    const data = (await response.json()) as GroqResponse;
     const content = data?.choices?.[0]?.message?.content;
     if (!content) throw new Error('Groq returned empty content');
-    return JSON.parse(content);
+    return JSON.parse(content) as AiRecipePayload;
   }
 
-  private async generateWithGemini(dto: GenerateRecipeDto): Promise<any> {
+  private async generateWithGemini(dto: GenerateRecipeDto): Promise<AiRecipePayload> {
     const response = await this.ai!.models.generateContent({
       model: 'gemini-3.8-flash',
       contents: this.buildPrompt(dto),
@@ -365,10 +411,10 @@ export class GeminiService {
     });
 
     const jsonText = response.text || '{}';
-    return JSON.parse(jsonText);
+    return JSON.parse(jsonText) as AiRecipePayload;
   }
 
-  private buildFallbackRecipes(dto: GenerateRecipeDto, excluded: string[] = []): any[] {
+  private buildFallbackRecipes(dto: GenerateRecipeDto, excluded: string[] = []): GeneratedRecipe[] {
     const available = (dto.ingredients || [])
       .map((ingredient) => String(ingredient ?? '').trim())
       .filter((ingredient) => ingredient.length > 0 && !this.textMentionsAny(ingredient, excluded));
@@ -704,7 +750,7 @@ export class GeminiService {
     return word;
   }
 
-  private ingredientTokens(value: unknown): string[] {
+  private ingredientTokens(value?: string | number | null): string[] {
     const cleaned = this.normalizeIngredientName(String(value ?? ''));
     if (!cleaned) return [];
 
@@ -715,7 +761,7 @@ export class GeminiService {
       .filter((token) => token.length > 0 && !this.INGREDIENT_FILLER_WORDS.has(token));
   }
 
-  private namesMatch(a: unknown, b: unknown): boolean {
+  private namesMatch(a?: string | null, b?: string | null): boolean {
     const tokensA = this.ingredientTokens(a);
     const tokensB = this.ingredientTokens(b);
     if (tokensA.length === 0 || tokensB.length === 0) return false;
@@ -725,17 +771,17 @@ export class GeminiService {
     return small.every((token) => big.includes(token));
   }
 
-  private containsTokens(text: unknown, term: string): boolean {
+  private containsTokens(text?: string | null, term?: string | null): boolean {
     const termTokens = this.ingredientTokens(term);
     if (termTokens.length === 0) return false;
     const textTokens = this.ingredientTokens(text);
     return termTokens.every((token) => textTokens.includes(token));
   }
 
-  private textMentionsAny(text: unknown, terms: string[]): boolean {
+  private textMentionsAny(text?: string | null, terms: string[] = []): boolean {
     if (!text) return false;
 
-    return (terms || []).some((term) => {
+    return terms.some((term) => {
       const key = this.ingredientTokens(term).join(' ');
       const group = this.EXCLUSION_GROUPS[key];
       if (group && group.some((grouped) => this.containsTokens(text, grouped))) return true;
@@ -754,22 +800,26 @@ export class GeminiService {
     return { ...dto, ingredients: kept.length > 0 ? kept : ['mixed vegetables'] };
   }
 
-  private applyExclusions(recipe: any, excluded: string[]): any | null {
+  private applyExclusions(recipe: GeneratedRecipe, excluded: string[]): GeneratedRecipe | null {
     const terms = (excluded || []).map((term) => String(term ?? '').trim()).filter(Boolean);
     if (terms.length === 0) return recipe;
 
     // A recipe that mentions an excluded ingredient in its title or steps is unusable.
     if (this.textMentionsAny(recipe?.title, terms)) return null;
 
-    const steps = Array.isArray(recipe?.instructions) ? recipe.instructions : [];
-    const mentionsInSteps = steps.some((step: any) =>
+    const steps: RecipeInstruction[] = Array.isArray(recipe?.instructions)
+      ? recipe.instructions
+      : [];
+    const mentionsInSteps = steps.some((step) =>
       this.textMentionsAny(`${step?.title ?? ''} ${step?.text ?? ''}`, terms),
     );
     if (mentionsInSteps) return null;
 
-    const ingredients = Array.isArray(recipe?.ingredients) ? recipe.ingredients : [];
+    const ingredients: RecipeIngredient[] = Array.isArray(recipe?.ingredients)
+      ? recipe.ingredients
+      : [];
     const cleaned = ingredients.filter(
-      (ingredient: any) => !this.textMentionsAny(ingredient?.name, terms),
+      (ingredient) => !this.textMentionsAny(ingredient?.name, terms),
     );
     if (cleaned.length === 0) return null;
 
@@ -777,17 +827,17 @@ export class GeminiService {
 
     if (Array.isArray(recipe.unusedIngredients)) {
       recipe.unusedIngredients = recipe.unusedIngredients.filter(
-        (item: any) => !this.textMentionsAny(item, terms),
+        (item) => !this.textMentionsAny(item, terms),
       );
     }
 
     return recipe;
   }
 
-  private sanitizeRecipes(recipes: any[], dto: GenerateRecipeDto): any[] {
+  private sanitizeRecipes(recipes: GeneratedRecipe[], dto: GenerateRecipeDto): GeneratedRecipe[] {
     const excluded = dto.excludeIngredients ?? [];
     const seen = new Set<string>();
-    const result: any[] = [];
+    const result: GeneratedRecipe[] = [];
 
     for (const raw of recipes || []) {
       const recipe = this.applyExclusions(raw, excluded);
@@ -807,7 +857,7 @@ export class GeminiService {
     return result;
   }
 
-  private isPantryStaple(name: unknown): boolean {
+  private isPantryStaple(name?: string | null): boolean {
     const tokens = this.ingredientTokens(name);
     if (tokens.length === 0) return false;
 
@@ -820,12 +870,12 @@ export class GeminiService {
     });
   }
 
-  private tagPantryIngredients(recipe: any, input: string[]): void {
+  private tagPantryIngredients(recipe: GeneratedRecipe, input: string[]): void {
     if (!Array.isArray(recipe?.ingredients)) return;
 
     const owned = (input || []).filter(Boolean);
 
-    recipe.ingredients = recipe.ingredients.map((ingredient: any) => {
+    recipe.ingredients = recipe.ingredients.map((ingredient) => {
       const name = String(ingredient?.name ?? '');
       const inPantry =
         this.isPantryStaple(name) || owned.some((item) => this.namesMatch(name, item));
@@ -838,7 +888,7 @@ export class GeminiService {
    * Tries to download a real food photo from TheMealDB (free, no API key),
    * and falls back to a locally generated SVG illustration when the network is unavailable.
    */
-  private async buildDishImage(recipe: any, dto: GenerateRecipeDto): Promise<string> {
+  private async buildDishImage(recipe: GeneratedRecipe, dto: GenerateRecipeDto): Promise<string> {
     // Cap total image-download time so a slow/unresponsive photo API never
     // blocks recipe generation for too long (fall back to local SVG instead).
     const IMAGE_TIMEOUT_MS = 8000;
@@ -855,7 +905,10 @@ export class GeminiService {
   }
 
   /** Looks up a matching meal photo. Tries Pexels, then Unsplash, then TheMealDB (validated). */
-  private async fetchDishPhoto(recipe: any, dto: GenerateRecipeDto): Promise<string | null> {
+  private async fetchDishPhoto(
+    recipe: GeneratedRecipe,
+    dto: GenerateRecipeDto,
+  ): Promise<string | null> {
     const title = String(recipe?.title || '').trim();
 
     // 1. Try Pexels (better matching, requires free API key).
@@ -882,7 +935,7 @@ export class GeminiService {
       );
 
     // Collect all meals from title searches, then pick best match.
-    const allMeals: any[] = [];
+    const allMeals: MealDbMeal[] = [];
     for (const word of titleWords) {
       try {
         const meals = await this.mealDbSearch(word);
@@ -927,7 +980,7 @@ export class GeminiService {
   }
 
   /** Searches Pexels for a food photo matching the dish title. */
-  private async fetchPexelsPhoto(recipe: any, apiKey: string): Promise<string | null> {
+  private async fetchPexelsPhoto(recipe: GeneratedRecipe, apiKey: string): Promise<string | null> {
     const title = String(recipe?.title || '').trim();
     if (!title) return null;
 
@@ -938,8 +991,8 @@ export class GeminiService {
       const response = await this.httpGetWithAuth(url, apiKey, 6000);
       if (!response.ok) return null;
 
-      const json: any = await response.json();
-      const photos: any[] = Array.isArray(json?.photos) ? json.photos : [];
+      const json = (await response.json()) as PexelsResponse;
+      const photos: PexelsPhoto[] = Array.isArray(json?.photos) ? json.photos : [];
       if (photos.length === 0) return null;
 
       const index = Math.abs(this.hash(title)) % photos.length;
@@ -955,7 +1008,10 @@ export class GeminiService {
   }
 
   /** Searches Unsplash for a food photo matching the dish title. */
-  private async fetchUnsplashPhoto(recipe: any, apiKey: string): Promise<string | null> {
+  private async fetchUnsplashPhoto(
+    recipe: GeneratedRecipe,
+    apiKey: string,
+  ): Promise<string | null> {
     const title = String(recipe?.title || '').trim();
     if (!title) return null;
 
@@ -966,8 +1022,8 @@ export class GeminiService {
       const response = await this.httpGetWithAuthUnsplash(url, apiKey, 6000);
       if (!response.ok) return null;
 
-      const json: any = await response.json();
-      const results: any[] = Array.isArray(json?.results) ? json.results : [];
+      const json = (await response.json()) as UnsplashResponse;
+      const results: UnsplashPhoto[] = Array.isArray(json?.results) ? json.results : [];
       if (results.length === 0) return null;
 
       const index = Math.abs(this.hash(title)) % results.length;
@@ -1004,7 +1060,7 @@ export class GeminiService {
   }
 
   /** Finds the best matching meal from TheMealDB results by name similarity. */
-  private findBestMealMatch(meals: any[], title: string, minScore = 2): any | null {
+  private findBestMealMatch(meals: MealDbMeal[], title: string, minScore = 2): MealDbMeal | null {
     if (!meals || meals.length === 0) return null;
     const titleWords = title
       .toLowerCase()
@@ -1017,7 +1073,7 @@ export class GeminiService {
     // If title has few words, lower the threshold.
     const threshold = titleWords.length <= 2 ? 1 : minScore;
 
-    let best: any = null;
+    let best: MealDbMeal | null = null;
     let bestScore = 0;
     for (const meal of meals) {
       const mealName = String(meal?.strMeal || '').toLowerCase();
@@ -1052,19 +1108,19 @@ export class GeminiService {
     }
   }
 
-  private async mealDbSearch(query: string): Promise<any[]> {
+  private async mealDbSearch(query: string): Promise<MealDbMeal[]> {
     const url = `https://www.themealdb.com/api/json/v1/1/search.php?s=${encodeURIComponent(query)}`;
     const response = await this.httpGet(url, 4000);
     if (!response.ok) return [];
-    const json: any = await response.json();
+    const json = (await response.json()) as MealDbResponse;
     return Array.isArray(json?.meals) ? json.meals : [];
   }
 
-  private buildPhotoQueries(recipe: any, dto: GenerateRecipeDto): string[] {
+  private buildPhotoQueries(recipe: GeneratedRecipe, dto: GenerateRecipeDto): string[] {
     const queries: string[] = [];
 
     const ingredients: string[] = Array.isArray(recipe.ingredients)
-      ? recipe.ingredients.map((i: any) => String(i?.name || ''))
+      ? recipe.ingredients.map((i) => String(i?.name || ''))
       : [];
     const all = [...ingredients, ...(dto.ingredients || [])];
 
@@ -1092,11 +1148,11 @@ export class GeminiService {
     return queries;
   }
 
-  private async mealDbRequest(query: string, timeoutMs = 4000): Promise<any[]> {
+  private async mealDbRequest(query: string, timeoutMs = 4000): Promise<MealDbMeal[]> {
     const url = `https://www.themealdb.com/api/json/v1/1/${query}`;
     const response = await this.httpGet(url, timeoutMs);
     if (!response.ok) return [];
-    const json: any = await response.json();
+    const json = (await response.json()) as MealDbResponse;
     return Array.isArray(json?.meals) ? json.meals : [];
   }
 
@@ -1128,7 +1184,7 @@ export class GeminiService {
   }
 
   /** Offline fallback: a self-contained SVG illustration, no network required. */
-  private buildLocalIllustration(recipe: any): string {
+  private buildLocalIllustration(recipe: GeneratedRecipe): string {
     const title = String(recipe?.title || 'Homemade Dish');
     const escaped = title
       .replace(/&/g, '&amp;')

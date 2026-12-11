@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma, Recipe } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { GeminiService } from '../gemini/gemini.service';
 import { GenerateRecipeDto } from './dto/generate-recipe.dto';
@@ -20,6 +21,11 @@ const ALLERGEN_EXCLUSIONS: Record<string, string> = {
   lupin: 'lupin',
   molluscs: 'molluscs',
 };
+
+// Prisma expects plain JSON values; the recipe shapes are structurally compatible
+// but lack the index signatures Prisma's JSON types require.
+const toJsonValue = (value: object): Prisma.InputJsonValue =>
+  JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 
 @Injectable()
 export class RecipesService {
@@ -60,21 +66,21 @@ export class RecipesService {
 
     const aiRecipes = await this.geminiService.generateRecipe(dto);
 
-    const saved: any[] = [];
+    const saved: Recipe[] = [];
     for (const aiRecipe of aiRecipes) {
       const recipe = await this.prisma.recipe.create({
         data: {
           title: aiRecipe.title,
           description: aiRecipe.description,
           imageData: aiRecipe.imageData ?? null,
-          ingredients: aiRecipe.ingredients,
-          instructions: aiRecipe.instructions,
+          ingredients: toJsonValue(aiRecipe.ingredients),
+          instructions: toJsonValue(aiRecipe.instructions),
           dietType: dto.dietType,
           userId: userId ?? null,
           category: aiRecipe.category ?? dto.category ?? null,
           cuisine: aiRecipe.cuisine ?? dto.cuisine ?? null,
-          tags: aiRecipe.tags ?? [],
-          unusedIngredients: aiRecipe.unusedIngredients ?? [],
+          tags: toJsonValue(aiRecipe.tags ?? []),
+          unusedIngredients: toJsonValue(aiRecipe.unusedIngredients ?? []),
           source: aiRecipe.source ?? null,
           difficulty: aiRecipe.difficulty ?? null,
           calories: aiRecipe.calories,
