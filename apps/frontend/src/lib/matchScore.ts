@@ -213,7 +213,18 @@ export const computeMatch = (
  * Flattens the `/pantry` response into names + aliases so that matching also
  * works for alternative names stored in the products table.
  */
-export const collectPantryNames = (pantryItems: any[] | undefined | null): string[] => {
+export interface PantryProduct {
+  name?: string;
+  aliases?: string[];
+}
+
+export interface PantryEntry {
+  product?: PantryProduct;
+  name?: string;
+  aliases?: string[];
+}
+
+export const collectPantryNames = (pantryItems: PantryEntry[] | undefined | null): string[] => {
   const names = new Set<string>();
 
   for (const item of pantryItems || []) {
