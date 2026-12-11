@@ -25,49 +25,55 @@ export const Step2AccountInfo: React.FC<Step2Props> = ({
   const isPhoneValid = phone.trim().length === 0 || phone.trim().length >= 7;
   const isStep2Valid = isEmailValid && isPhoneValid;
 
-  const [emailStatus, setEmailStatus] = useState<Status>('idle');
-  const [phoneStatus, setPhoneStatus] = useState<Status>('idle');
+  const [emailCheck, setEmailCheck] = useState<Status>('idle');
+  const [phoneCheck, setPhoneCheck] = useState<Status>('idle');
 
   // Debounced availability check for email
   useEffect(() => {
-    if (!isEmailValid) {
-      setEmailStatus('invalid');
-      return;
-    }
-    setEmailStatus('checking');
+    if (!isEmailValid) return;
+    let cancelled = false;
     const handle = setTimeout(async () => {
+      if (cancelled) return;
+      setEmailCheck('checking');
       try {
         const res = await api.post('/auth/check-availability', { email });
-        setEmailStatus(res.data?.email?.available ? 'available' : 'taken');
+        if (!cancelled) setEmailCheck(res.data?.email?.available ? 'available' : 'taken');
       } catch {
-        setEmailStatus('idle');
+        if (!cancelled) setEmailCheck('idle');
       }
     }, 500);
-    return () => clearTimeout(handle);
+    return () => {
+      cancelled = true;
+      clearTimeout(handle);
+    };
   }, [email, isEmailValid]);
 
   // Debounced availability check for phone (only when provided)
   useEffect(() => {
     const trimmed = phone.trim();
-    if (trimmed.length === 0) {
-      setPhoneStatus('idle');
-      return;
-    }
-    if (trimmed.length < 7) {
-      setPhoneStatus('invalid');
-      return;
-    }
-    setPhoneStatus('checking');
+    if (trimmed.length < 7) return;
+    let cancelled = false;
     const handle = setTimeout(async () => {
+      if (cancelled) return;
+      setPhoneCheck('checking');
       try {
         const res = await api.post('/auth/check-availability', { phone: trimmed });
-        setPhoneStatus(res.data?.phone?.available ? 'available' : 'taken');
+        if (!cancelled) setPhoneCheck(res.data?.phone?.available ? 'available' : 'taken');
       } catch {
-        setPhoneStatus('idle');
+        if (!cancelled) setPhoneCheck('idle');
       }
     }, 500);
-    return () => clearTimeout(handle);
+    return () => {
+      cancelled = true;
+      clearTimeout(handle);
+    };
   }, [phone]);
+
+  // Status is derived for the synchronous cases so the effects never call
+  // setState during the render commit (only inside the debounced callback).
+  const emailStatus: Status = !isEmailValid ? 'invalid' : emailCheck;
+  const phoneStatus: Status =
+    phone.trim().length === 0 ? 'idle' : phone.trim().length < 7 ? 'invalid' : phoneCheck;
 
   const fieldState = (status: Status) => {
     if (status === 'available') return 'ok' as const;
