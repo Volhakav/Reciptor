@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import {
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { collectPantryNames, computeMatch } from '../lib/matchScore';
+import { recipeTagList, type RecipeTags } from '../lib/recipeTypes';
 import {
   CATEGORY_OPTIONS,
   DIFFICULTY_OPTIONS,
@@ -38,16 +39,7 @@ interface HistoryRecipe {
   difficulty?: 'easy' | 'medium' | 'hard';
   dietType: string;
   category?: string;
-  tags?:
-    | {
-        diet?: string[];
-        time?: string;
-        difficulty?: string;
-        cuisine?: string;
-        occasion?: string;
-        season?: string;
-      }
-    | string[];
+  tags?: RecipeTags;
   createdAt: string;
   ingredients?: Array<{ name: string; amount: number; unit: string }>;
 }
@@ -77,30 +69,30 @@ export const HistoryPage: React.FC = () => {
   const navigate = useNavigate();
   const limit = 9;
 
-  const fetchHistory = useCallback(async (currentPage: number) => {
-    try {
-      setLoading(true);
-      const response = await api.get('/recipes/history', {
-        params: { page: currentPage, limit },
-      });
-
-      if (response.data.data) {
-        setRecipes(response.data.data);
-        setTotalPages(response.data.totalPages || 1);
-        setTotalItems(response.data.total || 0);
-      } else {
-        setRecipes(response.data);
-      }
-    } catch (err) {
-      console.error('Failed to fetch history:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    fetchHistory(page);
-  }, [page, fetchHistory]);
+    let active = true;
+    api
+      .get('/recipes/history', { params: { page, limit } })
+      .then((response) => {
+        if (!active) return;
+        if (response.data.data) {
+          setRecipes(response.data.data);
+          setTotalPages(response.data.totalPages || 1);
+          setTotalItems(response.data.total || 0);
+        } else {
+          setRecipes(response.data);
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to fetch history:', err);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [page, limit]);
 
   // fetch pantry for match scores
   useEffect(() => {
@@ -126,37 +118,14 @@ export const HistoryPage: React.FC = () => {
     setFilterTags((prev) => (prev.includes(tag) ? prev.filter((x) => x !== tag) : [...prev, tag]));
   };
 
-  const allTags = Array.from(
-    new Set(
-      recipes.flatMap((r) => {
-        if (Array.isArray(r.tags)) return r.tags;
-        if (r.tags && typeof r.tags === 'object') {
-          const t = r.tags as any;
-          return [...(t.diet || []), t.time, t.difficulty, t.cuisine, t.occasion, t.season]
-            .filter(Boolean)
-            .filter((x: string) => x !== 'all');
-        }
-        return [];
-      }),
-    ),
-  );
+  const allTags = Array.from(new Set(recipes.flatMap((r) => recipeTagList(r.tags))));
 
   // apply filters + sort
   const filtered = recipes.filter((r) => {
     if (filterCategory && r.category !== filterCategory) return false;
     if (filterTags.length > 0) {
-      const tagList: string[] = [];
-      if (Array.isArray(r.tags)) tagList.push(...r.tags);
-      else if (r.tags && typeof r.tags === 'object') {
-        const t = r.tags as any;
-        if (Array.isArray(t.diet)) tagList.push(...t.diet);
-        if (t.time) tagList.push(t.time);
-        if (t.difficulty) tagList.push(t.difficulty);
-        if (t.cuisine) tagList.push(t.cuisine);
-        if (t.occasion) tagList.push(t.occasion);
-        if (t.season && t.season !== 'all') tagList.push(t.season);
-      }
-      if (!filterTags.some((t) => tagList.includes(t))) return false;
+      const tagList = recipeTagList(r.tags);
+      if (!filterTags.some((tag) => tagList.includes(tag))) return false;
     }
     if (filterDifficulty.length > 0 && !filterDifficulty.includes(r.difficulty || '')) return false;
     if (filterMaxTime && r.prepTimeMinutes > Number(filterMaxTime)) return false;
@@ -475,18 +444,7 @@ export const HistoryPage: React.FC = () => {
 
                         {recipe.tags &&
                           (() => {
-                            const tagList: string[] = [];
-                            if (Array.isArray(recipe.tags)) {
-                              tagList.push(...recipe.tags);
-                            } else {
-                              const t = recipe.tags as any;
-                              if (Array.isArray(t.diet)) tagList.push(...t.diet);
-                              if (t.time) tagList.push(t.time);
-                              if (t.difficulty) tagList.push(t.difficulty);
-                              if (t.cuisine) tagList.push(t.cuisine);
-                              if (t.occasion) tagList.push(t.occasion);
-                              if (t.season && t.season !== 'all') tagList.push(t.season);
-                            }
+                            const tagList = recipeTagList(recipe.tags);
                             if (tagList.length === 0) return null;
                             return (
                               <div className="mt-2 flex flex-wrap gap-1">
@@ -573,7 +531,10 @@ export const HistoryPage: React.FC = () => {
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => setPage((p) => Math.max(p - 1, 1))}
+                    onClick={() => {
+                      setLoading(true);
+                      setPage((p) => Math.max(p - 1, 1));
+                    }}
                     disabled={page <= 1}
                   >
                     <ChevronLeft className="h-4 w-4" />
@@ -588,7 +549,10 @@ export const HistoryPage: React.FC = () => {
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
+                    onClick={() => {
+                      setLoading(true);
+                      setPage((p) => Math.min(p + 1, totalPages));
+                    }}
                     disabled={page >= totalPages}
                   >
                     Next

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { collectPantryNames, computeMatch } from '../lib/matchScore';
+import { recipeTagList, type RecipeTags } from '../lib/recipeTypes';
 import {
   CATEGORY_OPTIONS,
   FAVORITES_SORT_OPTIONS,
@@ -28,20 +29,13 @@ interface SavedRecipeItem {
     difficulty?: 'easy' | 'medium' | 'hard';
     dietType: string;
     category?: string;
-    tags?:
-      | {
-          diet?: string[];
-          time?: string;
-          difficulty?: string;
-          cuisine?: string;
-          occasion?: string;
-          season?: string;
-        }
-      | string[];
+    tags?: RecipeTags;
     ingredients: Array<{ name: string; amount: number; unit: string }>;
     instructions: Array<{ step: number; title: string; text: string }>;
   };
 }
+
+type FavoriteSort = 'newest' | 'time' | 'difficulty' | 'name';
 
 export const FavoritesPage: React.FC = () => {
   const [favorites, setFavorites] = useState<SavedRecipeItem[]>([]);
@@ -50,23 +44,12 @@ export const FavoritesPage: React.FC = () => {
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const [pantryNames, setPantryNames] = useState<string[]>([]);
-  const [sortBy, setSortBy] = useState<'newest' | 'time' | 'difficulty' | 'name'>('newest');
+  const [sortBy, setSortBy] = useState<FavoriteSort>('newest');
   const [filterCategory, setFilterCategory] = useState('');
   const [filterTags, setFilterTags] = useState<string[]>([]);
 
   const allTags = Array.from(
-    new Set(
-      favorites.flatMap(({ recipe }) => {
-        if (Array.isArray(recipe.tags)) return recipe.tags;
-        if (recipe.tags && typeof recipe.tags === 'object') {
-          const t = recipe.tags as any;
-          return [...(t.diet || []), t.time, t.difficulty, t.cuisine, t.occasion, t.season]
-            .filter(Boolean)
-            .filter((x: string) => x !== 'all');
-        }
-        return [];
-      }),
-    ),
+    new Set(favorites.flatMap(({ recipe }) => recipeTagList(recipe.tags))),
   );
 
   const toggleTag = (tag: string) => {
@@ -80,18 +63,8 @@ export const FavoritesPage: React.FC = () => {
   const filtered = favorites.filter(({ recipe }) => {
     if (filterCategory && recipe.category !== filterCategory) return false;
     if (filterTags.length > 0) {
-      const tagList: string[] = [];
-      if (Array.isArray(recipe.tags)) tagList.push(...recipe.tags);
-      else if (recipe.tags && typeof recipe.tags === 'object') {
-        const t = recipe.tags as any;
-        if (Array.isArray(t.diet)) tagList.push(...t.diet);
-        if (t.time) tagList.push(t.time);
-        if (t.difficulty) tagList.push(t.difficulty);
-        if (t.cuisine) tagList.push(t.cuisine);
-        if (t.occasion) tagList.push(t.occasion);
-        if (t.season && t.season !== 'all') tagList.push(t.season);
-      }
-      if (!filterTags.some((t) => tagList.includes(t))) return false;
+      const tagList = recipeTagList(recipe.tags);
+      if (!filterTags.some((tag) => tagList.includes(tag))) return false;
     }
     return true;
   });
@@ -112,8 +85,30 @@ export const FavoritesPage: React.FC = () => {
   });
 
   useEffect(() => {
-    fetchFavorites(page);
-  }, [page]);
+    let active = true;
+    api
+      .get('/recipes/favorites', { params: { page, limit } })
+      .then((response) => {
+        if (!active) return;
+        if (response.data.data) {
+          setFavorites(response.data.data);
+          setTotalPages(response.data.totalPages || 1);
+          setTotalItems(response.data.total || 0);
+        } else {
+          // Fallback for array response
+          setFavorites(response.data);
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to fetch favorites:', err);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [page, limit]);
 
   useEffect(() => {
     api
@@ -124,28 +119,6 @@ export const FavoritesPage: React.FC = () => {
       })
       .catch(() => {});
   }, []);
-
-  const fetchFavorites = async (currentPage: number) => {
-    try {
-      setLoading(true);
-      const response = await api.get('/recipes/favorites', {
-        params: { page: currentPage, limit },
-      });
-
-      if (response.data.data) {
-        setFavorites(response.data.data);
-        setTotalPages(response.data.totalPages || 1);
-        setTotalItems(response.data.total || 0);
-      } else {
-        // Fallback for array response
-        setFavorites(response.data);
-      }
-    } catch (err) {
-      console.error('Failed to fetch favorites:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   return (
     <div className="relative">
@@ -197,7 +170,7 @@ export const FavoritesPage: React.FC = () => {
 
           <select
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as any)}
+            onChange={(e) => setSortBy(e.target.value as FavoriteSort)}
             className="h-9 rounded-xl border border-line-strong bg-white px-3 text-xs text-ink focus:border-brand-400 focus:outline-none"
           >
             {FAVORITES_SORT_OPTIONS.map((option) => (
@@ -310,18 +283,7 @@ export const FavoritesPage: React.FC = () => {
 
                       {recipe.tags &&
                         (() => {
-                          const tagList: string[] = [];
-                          if (Array.isArray(recipe.tags)) {
-                            tagList.push(...recipe.tags);
-                          } else {
-                            const t = recipe.tags as any;
-                            if (Array.isArray(t.diet)) tagList.push(...t.diet);
-                            if (t.time) tagList.push(t.time);
-                            if (t.difficulty) tagList.push(t.difficulty);
-                            if (t.cuisine) tagList.push(t.cuisine);
-                            if (t.occasion) tagList.push(t.occasion);
-                            if (t.season && t.season !== 'all') tagList.push(t.season);
-                          }
+                          const tagList = recipeTagList(recipe.tags);
                           if (tagList.length === 0) return null;
                           return (
                             <div className="mt-2 flex flex-wrap gap-1">
@@ -412,7 +374,10 @@ export const FavoritesPage: React.FC = () => {
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => setPage((p) => Math.max(p - 1, 1))}
+                    onClick={() => {
+                      setLoading(true);
+                      setPage((p) => Math.max(p - 1, 1));
+                    }}
                     disabled={page <= 1}
                   >
                     <ChevronLeft className="h-4 w-4" />
@@ -427,7 +392,10 @@ export const FavoritesPage: React.FC = () => {
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
+                    onClick={() => {
+                      setLoading(true);
+                      setPage((p) => Math.min(p + 1, totalPages));
+                    }}
                     disabled={page >= totalPages}
                   >
                     Next

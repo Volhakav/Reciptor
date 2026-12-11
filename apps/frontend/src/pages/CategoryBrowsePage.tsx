@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
+import { getErrorMessage } from '../lib/errors';
 import { AlertCircle, ChefHat, Loader2 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { CATEGORY_OPTIONS, categoryLabel } from '../lib/recipeOptions';
@@ -34,35 +35,38 @@ export const CategoryBrowsePage: React.FC = () => {
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchRecipes();
+    let active = true;
+    api
+      .get('/recipes/favorites', { params: { page: 1, limit: 100 } })
+      .then((res) => {
+        if (!active) return;
+        const favorites: SavedRecipeItem[] = res.data.data || [];
+
+        const grouped = favorites.reduce<Record<string, SavedRecipeItem[]>>((acc, item) => {
+          const key = item.recipe.category || 'snack';
+          (acc[key] = acc[key] || []).push(item);
+          return acc;
+        }, {});
+
+        const categoryList: CategoryGroup[] = CATEGORY_OPTIONS.map((option) => ({
+          key: option.value,
+          label: categoryLabel(option.value),
+          icon: option.icon,
+          recipes: grouped[option.value] || [],
+        }));
+
+        setCategories(categoryList);
+      })
+      .catch((err) => {
+        if (active) setError(getErrorMessage(err, 'Failed to load recipes.'));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
-
-  const fetchRecipes = async () => {
-    try {
-      setLoading(true);
-      const res = await api.get('/recipes/favorites', { params: { page: 1, limit: 100 } });
-      const favorites: SavedRecipeItem[] = res.data.data || [];
-
-      const grouped = favorites.reduce<Record<string, SavedRecipeItem[]>>((acc, item) => {
-        const key = item.recipe.category || 'snack';
-        (acc[key] = acc[key] || []).push(item);
-        return acc;
-      }, {});
-
-      const categoryList: CategoryGroup[] = CATEGORY_OPTIONS.map((option) => ({
-        key: option.value,
-        label: categoryLabel(option.value),
-        icon: option.icon,
-        recipes: grouped[option.value] || [],
-      }));
-
-      setCategories(categoryList);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to load recipes.');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const toggleCategory = (key: string) => {
     setExpandedCategory((prev) => (prev === key ? null : key));

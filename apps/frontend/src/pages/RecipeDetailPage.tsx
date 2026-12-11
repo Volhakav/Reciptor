@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { api } from '../api/client';
+import { getErrorMessage } from '../lib/errors';
 import { collectPantryNames, isInPantry } from '../lib/matchScore';
 import { dietLabel } from '../lib/recipeOptions';
 import {
@@ -44,36 +45,37 @@ export const RecipeDetailPage: React.FC = () => {
   const [servings, setServings] = useState<number>(1);
 
   useEffect(() => {
-    if (id) {
-      fetchRecipeDetail();
-      fetchPantry();
-    }
+    if (!id) return;
+    let active = true;
+    api
+      .get<RecipeDetail>(`/recipes/${id}`)
+      .then((response) => {
+        if (!active) return;
+        setError('');
+        setServings(response.data.servings || 1);
+        setRecipe(response.data);
+      })
+      .catch((err) => {
+        console.error('Failed to load recipe:', err);
+        if (active) setError(getErrorMessage(err, 'Recipe not found.'));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    api
+      .get('/pantry')
+      .then((res) => {
+        if (active) setPantryNames(collectPantryNames(res.data));
+      })
+      .catch(() => {
+        // ignore pantry errors so the recipe still loads
+      });
+
+    return () => {
+      active = false;
+    };
   }, [id]);
-
-  const fetchRecipeDetail = async () => {
-    try {
-      setLoading(true);
-      setError('');
-      const response = await api.get(`/recipes/${id}`);
-      const data = response.data;
-      setServings(data.servings || 1);
-      setRecipe(data);
-    } catch (err: any) {
-      console.error('Failed to load recipe:', err);
-      setError(err.response?.data?.message || 'Recipe not found.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchPantry = async () => {
-    try {
-      const res = await api.get('/pantry');
-      setPantryNames(collectPantryNames(res.data));
-    } catch {
-      // ignore pantry errors so the recipe still loads
-    }
-  };
 
   const isMissing = (ingName: string) => !isInPantry(ingName, pantryNames);
 
