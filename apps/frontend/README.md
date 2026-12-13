@@ -36,7 +36,18 @@ pnpm --filter frontend preview # serve the production build
 ```
 src/
   api/client.ts          Axios instance, JWT header + 401 auto-logout
-  components/            Shared UI (Header, Navbar, Button, Field, register steps…)
+  components/
+    ui/                  Button, Field, PageHeader, ErrorBanner and other atoms
+    recipes/             Shared recipe card, step list, pagination, tag chips
+    generator/           Generator form, result card, selector and shopping modal
+    history/             History filters, empty state and page types
+    favorites/           Favorites filters, empty state and page types
+    pantry/              Pantry search, add modal, list and row
+    preferences/         Diet, allergen, exclusion and cuisine sections
+    recipe-detail/       Recipe cover, macros, servings, ingredients and steps
+    shopping-list/       Shopping list header, form, rows and empty state
+    category-browse/     Category card and empty state
+    register/            Multi-step registration fields
   context/
     AuthContext.tsx      AuthProvider component (user/token state + login/logout)
     auth-context.ts      AuthContext + useAuth hook (kept separate for fast refresh)
@@ -46,7 +57,8 @@ src/
     recipeOptions.ts     Single source of truth for categories, diets, cuisines,
                          allergens, difficulty and sort options
     recipeTypes.ts       Recipe/tag shapes + recipeTagList helper
-  pages/                 One component per route
+    units.ts             Shared measurement units for pantry and shopping forms
+  pages/                 Thin route composition; sections live in components/
   App.tsx                Router, public/protected routes
 ```
 
