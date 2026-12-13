@@ -1,31 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ChefHat, Loader2 } from 'lucide-react';
 import { api } from '../api/client';
 import { getErrorMessage } from '../lib/errors';
-import { AlertCircle, ChefHat, Loader2 } from 'lucide-react';
-import { Button } from '../components/ui/Button';
+import { ErrorBanner } from '../components/ui/ErrorBanner';
+import { PageHeader } from '../components/ui/PageHeader';
+import { CategoryCard } from '../components/category-browse/CategoryCard';
+import { CategoryEmptyState } from '../components/category-browse/CategoryEmptyState';
+import type { CategoryGroup, SavedCategoryRecipe } from '../components/category-browse/types';
 import { CATEGORY_OPTIONS, categoryLabel } from '../lib/recipeOptions';
-
-interface SavedRecipeItem {
-  id: string;
-  recipe: {
-    id: string;
-    title: string;
-    description?: string;
-    imageData?: string;
-    category?: string;
-    dietType?: string;
-    prepTimeMinutes?: number;
-    difficulty?: string;
-  };
-}
-
-interface CategoryGroup {
-  key: string;
-  label: string;
-  icon: string;
-  recipes: SavedRecipeItem[];
-}
 
 export const CategoryBrowsePage: React.FC = () => {
   const navigate = useNavigate();
@@ -40,9 +23,9 @@ export const CategoryBrowsePage: React.FC = () => {
       .get('/recipes/favorites', { params: { page: 1, limit: 100 } })
       .then((res) => {
         if (!active) return;
-        const favorites: SavedRecipeItem[] = res.data.data || [];
+        const favorites: SavedCategoryRecipe[] = res.data.data || [];
 
-        const grouped = favorites.reduce<Record<string, SavedRecipeItem[]>>((acc, item) => {
+        const grouped = favorites.reduce<Record<string, SavedCategoryRecipe[]>>((acc, item) => {
           const key = item.recipe.category || 'snack';
           (acc[key] = acc[key] || []).push(item);
           return acc;
@@ -74,117 +57,40 @@ export const CategoryBrowsePage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="flex min-h-screen items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin" />
       </div>
     );
   }
 
-  const totalRecipes = categories.reduce((sum, c) => sum + c.recipes.length, 0);
+  const totalRecipes = categories.reduce((sum, category) => sum + category.recipes.length, 0);
 
   return (
-    <div className="relative min-h-screen bg-canvas text-ink pb-14">
+    <div className="relative min-h-screen bg-canvas pb-14 text-ink">
       <div className="relative mx-auto max-w-5xl px-4 pt-8 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-sun-500 text-white shadow-glow">
-            <ChefHat className="h-5 w-5" />
-          </span>
-          <div>
-            <h1 className="font-display text-2xl leading-tight text-ink sm:text-3xl">
-              Recipes by Category
-            </h1>
-            <p className="mt-0.5 text-[13px] text-muted">
-              {totalRecipes} saved recipes in {categories.length} categories
-            </p>
-          </div>
-        </div>
+        <PageHeader
+          compact
+          icon={<ChefHat className="h-5 w-5" />}
+          title="Recipes by Category"
+          subtitle={`${totalRecipes} saved recipes in ${categories.length} categories`}
+        />
 
-        {error && (
-          <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-berry-500/25 bg-berry-50 p-3 text-[12.5px] font-medium text-berry-600">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
+        {error && <ErrorBanner message={error} />}
 
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {categories.map((cat) => {
-            const isExpanded = expandedCategory === cat.key;
-            return (
-              <article
-                key={cat.key}
-                onClick={() => toggleCategory(cat.key)}
-                className={`group cursor-pointer rounded-3xl border border-line bg-surface p-4 shadow-soft transition-all hover:border-brand-200 hover:shadow-lift`}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <span className="text-3xl">{cat.icon}</span>
-                    <div>
-                      <h3 className="font-bold text-lg text-ink group-hover:text-brand-600">
-                        {cat.label}
-                      </h3>
-                      <span className="text-[11px] font-bold uppercase tracking-wide text-muted">
-                        {cat.recipes.length} recipes
-                      </span>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-bold text-muted">
-                    {isExpanded ? 'Collapse' : 'Open'}
-                  </span>
-                </div>
-
-                {isExpanded && cat.recipes.length > 0 && (
-                  <div className="mt-4 space-y-2">
-                    {cat.recipes.slice(0, 6).map((recipe) => (
-                      <div
-                        key={recipe.id}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          navigate(`/recipes/${recipe.recipe.id}`);
-                        }}
-                        className="flex items-center gap-2 rounded-xl border border-line-strong bg-white px-3 py-2 cursor-pointer hover:bg-brand-50"
-                      >
-                        <span className="text-[10px] font-bold text-brand-600">
-                          #{cat.recipes.indexOf(recipe) + 1}
-                        </span>
-                        <span className="text-[12px] text-ink truncate">{recipe.recipe.title}</span>
-                      </div>
-                    ))}
-                    {cat.recipes.length > 6 && (
-                      <div className="mt-1 flex items-center justify-center">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/favorites`);
-                          }}
-                        >
-                          View all ({cat.recipes.length})
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </article>
-            );
-          })}
+          {categories.map((category) => (
+            <CategoryCard
+              key={category.key}
+              category={category}
+              expanded={expandedCategory === category.key}
+              onToggle={() => toggleCategory(category.key)}
+              onOpenRecipe={(recipeId) => navigate(`/recipes/${recipeId}`)}
+              onViewAll={() => navigate('/favorites')}
+            />
+          ))}
         </div>
 
-        {totalRecipes === 0 && (
-          <div className="mt-10 rounded-3xl border border-dashed border-line-strong bg-white/60 px-6 py-14 text-center">
-            <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-brand-50 to-sun-50 text-brand-500 ring-1 ring-brand-100">
-              <ChefHat className="h-8 w-8" />
-            </span>
-            <h2 className="mt-4 font-display text-xl text-ink">No saved recipes</h2>
-            <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-muted">
-              Generate and save your first recipes to appear here in categories.
-            </p>
-            <Button className="mt-5" onClick={() => navigate('/')}>
-              <ChefHat className="h-4 w-4 mr-2" />
-              Generate Recipe
-            </Button>
-          </div>
-        )}
+        {totalRecipes === 0 && <CategoryEmptyState onGenerate={() => navigate('/')} />}
       </div>
     </div>
   );
