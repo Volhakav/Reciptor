@@ -5,6 +5,7 @@ import { LoginDto } from './dto/login.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { CheckAvailabilityDto } from './dto/check-availability.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { RateLimitGuard } from './guards/rate-limit.guard';
 import { AuthenticatedRequest } from './types/authenticated-request';
 
 @Controller('auth')
@@ -12,11 +13,13 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('register')
+  @UseGuards(RateLimitGuard)
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
   }
 
   @Post('login')
+  @UseGuards(RateLimitGuard)
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
   }
