@@ -16,6 +16,8 @@ export class AuthService {
 
   // Registration
   async register(dto: RegisterDto) {
+    this.validatePasswordStrength(dto.password);
+
     const existingUser = await this.prisma.user.findFirst({
       where: {
         OR: [{ email: dto.email }, ...(dto.phone ? [{ phone: dto.phone }] : [])],
@@ -50,6 +52,8 @@ export class AuthService {
 
   // Change password
   async changePassword(userId: string, dto: ChangePasswordDto) {
+    this.validatePasswordStrength(dto.newPassword);
+
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
     });
@@ -113,5 +117,27 @@ export class AuthService {
     const token = await this.jwtService.signAsync({ sub: user.id, email: user.email });
     const { passwordHash: _passwordHash, ...userWithoutPassword } = user;
     return { user: userWithoutPassword, token };
+  }
+
+  /**
+   * Password strength validation (defense-in-depth alongside DTO decorators).
+   * Enforces: length 8–128, at least one lowercase, one uppercase, one digit.
+   */
+  private validatePasswordStrength(password: string): void {
+    if (password.length < 8) {
+      throw new BadRequestException('Password must be at least 8 characters long.');
+    }
+    if (password.length > 128) {
+      throw new BadRequestException('Password is too long.');
+    }
+    if (!/[a-z]/.test(password)) {
+      throw new BadRequestException('Password must contain at least one lowercase letter.');
+    }
+    if (!/[A-Z]/.test(password)) {
+      throw new BadRequestException('Password must contain at least one uppercase letter.');
+    }
+    if (!/\d/.test(password)) {
+      throw new BadRequestException('Password must contain at least one digit.');
+    }
   }
 }
