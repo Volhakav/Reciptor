@@ -23,12 +23,8 @@ export class AuthService {
     });
 
     if (existingUser) {
-      if (existingUser.email === dto.email) {
-        throw new BadRequestException('User with this email already exists');
-      }
-      if (dto.phone && existingUser.phone === dto.phone) {
-        throw new BadRequestException('User with this phone number already exists');
-      }
+      // Never reveal which identifier is taken — prevents email/phone enumeration.
+      throw new BadRequestException('User with these credentials already exists');
     }
 
     const hash = await bcrypt.hash(dto.password, 10);
