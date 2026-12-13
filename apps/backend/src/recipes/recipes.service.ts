@@ -37,16 +37,20 @@ export class RecipesService {
 
   // 1. Generate new recipes via Gemini AI and store in PostgreSQL
   async generate(dto: GenerateRecipeDto, userId?: string) {
+    // Never mutate the caller's DTO — work on a shallow copy so the original
+    // request object stays intact for any further reuse or logging.
+    const effectiveDto = { ...dto };
+
     // Apply user preferences automatically when userId is provided
     if (userId) {
       const prefs = await this.preferencesService.getOrCreate(userId);
 
-      if (!dto.dietType && prefs.dietType) {
-        dto.dietType = prefs.dietType;
+      if (!effectiveDto.dietType && prefs.dietType) {
+        effectiveDto.dietType = prefs.dietType;
       }
 
-      if (dto.excludeIngredients === undefined && prefs.excludedIngredients?.length) {
-        dto.excludeIngredients = [...prefs.excludedIngredients];
+      if (effectiveDto.excludeIngredients === undefined && prefs.excludedIngredients?.length) {
+        effectiveDto.excludeIngredients = [...prefs.excludedIngredients];
       }
 
       // Allergens are always respected - the generator form has no allergen control.
@@ -54,47 +58,53 @@ export class RecipesService {
         const allergenTerms = prefs.allergens.map(
           (allergen) => ALLERGEN_EXCLUSIONS[allergen] ?? allergen,
         );
-        dto.excludeIngredients = [
-          ...new Set([...(dto.excludeIngredients ?? []), ...allergenTerms]),
+        effectiveDto.excludeIngredients = [
+          ...new Set([...(effectiveDto.excludeIngredients ?? []), ...allergenTerms]),
         ];
       }
 
-      if (!dto.cuisine && prefs.cuisinePreferences && prefs.cuisinePreferences.length > 0) {
-        dto.cuisine = prefs.cuisinePreferences[0];
+      if (
+        !effectiveDto.cuisine &&
+        prefs.cuisinePreferences &&
+        prefs.cuisinePreferences.length > 0
+      ) {
+        effectiveDto.cuisine = prefs.cuisinePreferences[0];
       }
     }
 
-    const aiRecipes = await this.geminiService.generateRecipe(dto);
+    const aiRecipes = await this.geminiService.generateRecipe(effectiveDto);
 
-    const saved: Recipe[] = [];
-    for (const aiRecipe of aiRecipes) {
-      const recipe = await this.prisma.recipe.create({
-        data: {
-          title: aiRecipe.title,
-          description: aiRecipe.description,
-          imageData: aiRecipe.imageData ?? null,
-          ingredients: toJsonValue(aiRecipe.ingredients),
-          instructions: toJsonValue(aiRecipe.instructions),
-          dietType: dto.dietType,
-          userId: userId ?? null,
-          category: aiRecipe.category ?? dto.category ?? null,
-          cuisine: aiRecipe.cuisine ?? dto.cuisine ?? null,
-          tags: toJsonValue(aiRecipe.tags ?? []),
-          unusedIngredients: toJsonValue(aiRecipe.unusedIngredients ?? []),
-          source: aiRecipe.source ?? null,
-          difficulty: aiRecipe.difficulty ?? null,
-          calories: aiRecipe.calories,
-          proteins: aiRecipe.proteins,
-          fats: aiRecipe.fats,
-          carbs: aiRecipe.carbs,
-          prepTimeMinutes: aiRecipe.prepTimeMinutes,
-          cookTimeMinutes: aiRecipe.cookTimeMinutes ?? null,
-          totalTimeMinutes: aiRecipe.totalTimeMinutes ?? null,
-          servings: aiRecipe.servings ?? dto.servings ?? 1,
-        },
-      });
-      saved.push(recipe);
-    }
+    // Save all recipes in a single transaction so we never end up with partial data
+    // if one of the inserts fails midway.
+    const saved = await this.prisma.$transaction(
+      aiRecipes.map((aiRecipe) =>
+        this.prisma.recipe.create({
+          data: {
+            title: aiRecipe.title,
+            description: aiRecipe.description,
+            imageData: aiRecipe.imageData ?? null,
+            ingredients: toJsonValue(aiRecipe.ingredients),
+            instructions: toJsonValue(aiRecipe.instructions),
+            dietType: effectiveDto.dietType,
+            userId: userId ?? null,
+            category: aiRecipe.category ?? effectiveDto.category ?? null,
+            cuisine: aiRecipe.cuisine ?? effectiveDto.cuisine ?? null,
+            tags: toJsonValue(aiRecipe.tags ?? []),
+            unusedIngredients: toJsonValue(aiRecipe.unusedIngredients ?? []),
+            source: aiRecipe.source ?? null,
+            difficulty: aiRecipe.difficulty ?? null,
+            calories: aiRecipe.calories,
+            proteins: aiRecipe.proteins,
+            fats: aiRecipe.fats,
+            carbs: aiRecipe.carbs,
+            prepTimeMinutes: aiRecipe.prepTimeMinutes,
+            cookTimeMinutes: aiRecipe.cookTimeMinutes ?? null,
+            totalTimeMinutes: aiRecipe.totalTimeMinutes ?? null,
+            servings: aiRecipe.servings ?? effectiveDto.servings ?? 1,
+          },
+        }),
+      ),
+    );
 
     return saved;
   }
