@@ -8,6 +8,18 @@ import {
   RecipeIngredient,
   RecipeInstruction,
 } from '../recipes/recipe.types';
+import {
+  EXCLUSION_GROUPS,
+  FILLER_WORDS,
+  PANTRY_STAPLES,
+  containsTokens,
+  ingredientTokens,
+  isPantryStaple,
+  namesMatch,
+  normalizeIngredientName,
+  singularize,
+  textMentionsAny,
+} from '@reciptor/shared';
 
 interface GroqChoice {
   message?: { content?: string };
@@ -417,16 +429,16 @@ export class GeminiService {
   private buildFallbackRecipes(dto: GenerateRecipeDto, excluded: string[] = []): GeneratedRecipe[] {
     const available = (dto.ingredients || [])
       .map((ingredient) => String(ingredient ?? '').trim())
-      .filter((ingredient) => ingredient.length > 0 && !this.textMentionsAny(ingredient, excluded));
+      .filter((ingredient) => ingredient.length > 0 && !textMentionsAny(ingredient, excluded));
     const ingredients = available.length > 0 ? available : ['mixed vegetables'];
 
     const main = ingredients[0];
     const list = this.formatList(ingredients);
     const seasonings = ['salt', 'pepper'].filter(
-      (seasoning) => !this.textMentionsAny(seasoning, excluded),
+      (seasoning) => !textMentionsAny(seasoning, excluded),
     );
     const seasoning = seasonings.length > 0 ? seasonings.join(' and ') : 'your favourite herbs';
-    const fat = this.textMentionsAny('olive oil', excluded)
+    const fat = textMentionsAny('olive oil', excluded)
       ? 'a splash of stock'
       : 'a drizzle of olive oil';
 
@@ -592,7 +604,7 @@ export class GeminiService {
   }
 
   private fallbackUnit(name: string): string {
-    const normalized = this.normalizeIngredientName(name);
+    const normalized = normalizeIngredientName(name);
     if (/black pepper|white pepper|cayenne|chilli|chili/.test(normalized)) return 'tsp';
     if (/salt|paprika|cumin|oregano|basil|thyme|cinnamon|sugar/.test(normalized)) return 'tsp';
     if (/oil|milk|water|stock|juice|cream|sauce|vinegar/.test(normalized)) return 'ml';
@@ -606,13 +618,6 @@ export class GeminiService {
     return 'g';
   }
 
-  private formatList(items: string[]): string {
-    if (items.length === 0) return '';
-    if (items.length === 1) return items[0];
-    if (items.length === 2) return `${items[0]} and ${items[1]}`;
-    return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
-  }
-
   private titleCase(value: string): string {
     return String(value || '')
       .split(' ')
@@ -621,172 +626,11 @@ export class GeminiService {
       .join(' ');
   }
 
-  private readonly PANTRY_STAPLES = [
-    'salt',
-    'pepper',
-    'black pepper',
-    'white pepper',
-    'water',
-    'oil',
-    'olive oil',
-    'vegetable oil',
-    'sunflower oil',
-    'vinegar',
-    'butter',
-    'sugar',
-    'flour',
-  ];
-
-  private readonly INGREDIENT_FILLER_WORDS = new Set([
-    'fresh',
-    'dried',
-    'ground',
-    'chopped',
-    'minced',
-    'sliced',
-    'diced',
-    'grated',
-    'shredded',
-    'boneless',
-    'skinless',
-    'raw',
-    'cooked',
-    'large',
-    'small',
-    'medium',
-    'whole',
-    'extra',
-    'virgin',
-    'of',
-    'the',
-    'a',
-    'an',
-    'some',
-    'optional',
-    'to',
-    'taste',
-    'clove',
-    'cloves',
-    'can',
-    'canned',
-    'packet',
-    'pack',
-    'pcs',
-    'piece',
-    'pieces',
-    'cup',
-    'cups',
-    'tbsp',
-    'tsp',
-  ]);
-
-  private readonly INGREDIENT_ALIASES: Record<string, string> = {
-    scallion: 'green onion',
-    scallions: 'green onion',
-    'spring onion': 'green onion',
-    cilantro: 'coriander',
-    aubergine: 'eggplant',
-    courgette: 'zucchini',
-    prawn: 'shrimp',
-    prawns: 'shrimp',
-    yoghurt: 'yogurt',
-  };
-
-  private readonly EXCLUSION_GROUPS: Record<string, string[]> = {
-    dairy: [
-      'milk',
-      'cheese',
-      'butter',
-      'cream',
-      'yogurt',
-      'mozzarella',
-      'parmesan',
-      'feta',
-      'ricotta',
-    ],
-    gluten: [
-      'flour',
-      'bread',
-      'pasta',
-      'noodles',
-      'wheat',
-      'breadcrumbs',
-      'couscous',
-      'barley',
-      'rye',
-    ],
-    nut: ['almond', 'walnut', 'peanut', 'cashew', 'hazelnut', 'pistachio', 'pecan', 'nut'],
-    egg: ['egg', 'eggs'],
-    fish: ['fish', 'salmon', 'tuna', 'cod', 'trout', 'herring', 'sardine'],
-    shellfish: ['shrimp', 'prawn', 'crab', 'lobster', 'mussel', 'clam', 'oyster'],
-    soy: ['soy', 'soya', 'tofu', 'tempeh', 'edamame'],
-    sesame: ['sesame', 'tahini'],
-  };
-
-  private normalizeIngredientName(name: string): string {
-    return String(name || '')
-      .toLowerCase()
-      .trim()
-      .replace(/\s*\([^)]*\)\s*/g, ' ')
-      .replace(/&/g, ' and ')
-      .replace(/[^a-z0-9\s]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  private singularize(word: string): string {
-    if (word.length <= 3) return word;
-    if (word.endsWith('ies')) return `${word.slice(0, -3)}y`;
-    if (word.endsWith('oes')) return word.slice(0, -2);
-    if (
-      word.endsWith('ses') ||
-      word.endsWith('xes') ||
-      word.endsWith('ches') ||
-      word.endsWith('shes')
-    ) {
-      return word.slice(0, -2);
-    }
-    if (word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1);
-    return word;
-  }
-
-  private ingredientTokens(value?: string | number | null): string[] {
-    const cleaned = this.normalizeIngredientName(String(value ?? ''));
-    if (!cleaned) return [];
-
-    const source = this.INGREDIENT_ALIASES[cleaned] ?? cleaned;
-    return source
-      .split(' ')
-      .map((token) => this.singularize(token))
-      .filter((token) => token.length > 0 && !this.INGREDIENT_FILLER_WORDS.has(token));
-  }
-
-  private namesMatch(a?: string | null, b?: string | null): boolean {
-    const tokensA = this.ingredientTokens(a);
-    const tokensB = this.ingredientTokens(b);
-    if (tokensA.length === 0 || tokensB.length === 0) return false;
-    if (tokensA.join(' ') === tokensB.join(' ')) return true;
-
-    const [small, big] = tokensA.length <= tokensB.length ? [tokensA, tokensB] : [tokensB, tokensA];
-    return small.every((token) => big.includes(token));
-  }
-
-  private containsTokens(text?: string | null, term?: string | null): boolean {
-    const termTokens = this.ingredientTokens(term);
-    if (termTokens.length === 0) return false;
-    const textTokens = this.ingredientTokens(text);
-    return termTokens.every((token) => textTokens.includes(token));
-  }
-
-  private textMentionsAny(text?: string | null, terms: string[] = []): boolean {
-    if (!text) return false;
-
-    return terms.some((term) => {
-      const key = this.ingredientTokens(term).join(' ');
-      const group = this.EXCLUSION_GROUPS[key];
-      if (group && group.some((grouped) => this.containsTokens(text, grouped))) return true;
-      return this.containsTokens(text, term);
-    });
+  private formatList(items: string[]): string {
+    if (items.length === 0) return '';
+    if (items.length === 1) return items[0];
+    if (items.length === 2) return `${items[0]} and ${items[1]}`;
+    return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
   }
 
   private withoutExcludedInputs(dto: GenerateRecipeDto): GenerateRecipeDto {
@@ -794,7 +638,7 @@ export class GeminiService {
     if (excluded.length === 0) return dto;
 
     const kept = (dto.ingredients || []).filter(
-      (ingredient) => !this.textMentionsAny(ingredient, excluded),
+      (ingredient) => !textMentionsAny(ingredient, excluded),
     );
 
     return { ...dto, ingredients: kept.length > 0 ? kept : ['mixed vegetables'] };
@@ -805,29 +649,27 @@ export class GeminiService {
     if (terms.length === 0) return recipe;
 
     // A recipe that mentions an excluded ingredient in its title or steps is unusable.
-    if (this.textMentionsAny(recipe?.title, terms)) return null;
+    if (textMentionsAny(recipe?.title, terms)) return null;
 
     const steps: RecipeInstruction[] = Array.isArray(recipe?.instructions)
       ? recipe.instructions
       : [];
     const mentionsInSteps = steps.some((step) =>
-      this.textMentionsAny(`${step?.title ?? ''} ${step?.text ?? ''}`, terms),
+      textMentionsAny(`${step?.title ?? ''} ${step?.text ?? ''}`, terms),
     );
     if (mentionsInSteps) return null;
 
     const ingredients: RecipeIngredient[] = Array.isArray(recipe?.ingredients)
       ? recipe.ingredients
       : [];
-    const cleaned = ingredients.filter(
-      (ingredient) => !this.textMentionsAny(ingredient?.name, terms),
-    );
+    const cleaned = ingredients.filter((ingredient) => !textMentionsAny(ingredient?.name, terms));
     if (cleaned.length === 0) return null;
 
     recipe.ingredients = cleaned;
 
     if (Array.isArray(recipe.unusedIngredients)) {
       recipe.unusedIngredients = recipe.unusedIngredients.filter(
-        (item) => !this.textMentionsAny(item, terms),
+        (item) => !textMentionsAny(item, terms),
       );
     }
 
@@ -847,7 +689,7 @@ export class GeminiService {
         recipe.prepTimeMinutes = dto.maxTimeMinutes;
       }
 
-      const key = this.normalizeIngredientName(String(recipe.title ?? ''));
+      const key = normalizeIngredientName(String(recipe.title ?? ''));
       if (!key || seen.has(key)) continue;
 
       seen.add(key);
@@ -857,19 +699,6 @@ export class GeminiService {
     return result;
   }
 
-  private isPantryStaple(name?: string | null): boolean {
-    const tokens = this.ingredientTokens(name);
-    if (tokens.length === 0) return false;
-
-    return this.PANTRY_STAPLES.some((staple) => {
-      const stapleTokens = this.ingredientTokens(staple);
-      if (stapleTokens.length === 0) return false;
-      // Single-word staples must match exactly ("pepper" must not swallow "bell pepper").
-      if (stapleTokens.length === 1) return tokens.length === 1 && tokens[0] === stapleTokens[0];
-      return stapleTokens.every((token) => tokens.includes(token));
-    });
-  }
-
   private tagPantryIngredients(recipe: GeneratedRecipe, input: string[]): void {
     if (!Array.isArray(recipe?.ingredients)) return;
 
@@ -877,8 +706,7 @@ export class GeminiService {
 
     recipe.ingredients = recipe.ingredients.map((ingredient) => {
       const name = String(ingredient?.name ?? '');
-      const inPantry =
-        this.isPantryStaple(name) || owned.some((item) => this.namesMatch(name, item));
+      const inPantry = isPantryStaple(name) || owned.some((item) => namesMatch(name, item));
       return { ...ingredient, inPantry };
     });
   }
