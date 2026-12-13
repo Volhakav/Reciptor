@@ -1,53 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Filter, History, Sparkles } from 'lucide-react';
 import { api } from '../api/client';
-import {
-  ArrowRight,
-  ChefHat,
-  ChevronLeft,
-  ChevronRight,
-  Filter,
-  History,
-  Sparkles,
-  X,
-} from 'lucide-react';
 import { Button } from '../components/ui/Button';
-import { collectPantryNames, computeMatch } from '../lib/matchScore';
-import { recipeTagList, type RecipeTags } from '../lib/recipeTypes';
+import { PageHeader } from '../components/ui/PageHeader';
+import { RecipeCard } from '../components/recipes/RecipeCard';
+import { RecipeGridSkeleton } from '../components/recipes/RecipeGridSkeleton';
+import { RecipePagination } from '../components/recipes/RecipePagination';
+import { HistoryEmptyState } from '../components/history/HistoryEmptyState';
+import { HistoryFilters } from '../components/history/HistoryFilters';
 import {
-  CATEGORY_OPTIONS,
-  DIFFICULTY_OPTIONS,
-  HISTORY_SORT_OPTIONS,
-  MAX_TIME_OPTIONS,
-  categoryLabel,
-  dietLabel,
-  difficultyLabel,
-  difficultyStars,
-} from '../lib/recipeOptions';
-import { cn } from '../lib/cn';
-
-interface HistoryRecipe {
-  id: string;
-  title: string;
-  description: string;
-  imageData?: string;
-  calories: number;
-  proteins: number;
-  fats: number;
-  carbs: number;
-  prepTimeMinutes: number;
-  difficulty?: 'easy' | 'medium' | 'hard';
-  dietType: string;
-  category?: string;
-  tags?: RecipeTags;
-  createdAt: string;
-  ingredients?: Array<{ name: string; amount: number; unit: string }>;
-}
-
-type SortBy = 'newest' | 'match' | 'time' | 'difficulty' | 'name';
-
-const difficultyRank = (d?: string) =>
-  d === 'easy' ? 0 : d === 'medium' ? 1 : d === 'hard' ? 2 : 3;
+  historyDifficultyRank,
+  type HistoryRecipe,
+  type HistorySortBy,
+} from '../components/history/types';
+import { collectPantryNames, computeMatch, type MatchResult } from '../lib/matchScore';
+import { recipeTagList } from '../lib/recipeTypes';
 
 export const HistoryPage: React.FC = () => {
   const [recipes, setRecipes] = useState<HistoryRecipe[]>([]);
@@ -64,7 +32,7 @@ export const HistoryPage: React.FC = () => {
   const [filterDifficulty, setFilterDifficulty] = useState<string[]>([]);
   const [filterMaxTime, setFilterMaxTime] = useState('');
   const [filterMinMatch, setFilterMinMatch] = useState(0);
-  const [sortBy, setSortBy] = useState<SortBy>('newest');
+  const [sortBy, setSortBy] = useState<HistorySortBy>('newest');
 
   const navigate = useNavigate();
   const limit = 9;
@@ -99,37 +67,44 @@ export const HistoryPage: React.FC = () => {
     api
       .get('/pantry')
       .then((res) => {
-        const names = collectPantryNames(res.data);
-        setPantryNames(names);
+        setPantryNames(collectPantryNames(res.data));
       })
       .catch(() => {});
   }, []);
 
-  const matchOf = (r: HistoryRecipe) => {
-    if (!r.ingredients || r.ingredients.length === 0) return { have: 0, total: 0, percent: 0 };
-    return computeMatch(r.ingredients, pantryNames);
+  const matchOf = (recipe: HistoryRecipe): MatchResult => {
+    if (!recipe.ingredients || recipe.ingredients.length === 0) {
+      return { have: 0, total: 0, percent: 0 };
+    }
+    return computeMatch(recipe.ingredients, pantryNames);
   };
 
-  const toggleDifficulty = (d: string) => {
-    setFilterDifficulty((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]));
+  const toggleDifficulty = (difficulty: string) => {
+    setFilterDifficulty((prev) =>
+      prev.includes(difficulty)
+        ? prev.filter((value) => value !== difficulty)
+        : [...prev, difficulty],
+    );
   };
 
   const toggleTag = (tag: string) => {
     setFilterTags((prev) => (prev.includes(tag) ? prev.filter((x) => x !== tag) : [...prev, tag]));
   };
 
-  const allTags = Array.from(new Set(recipes.flatMap((r) => recipeTagList(r.tags))));
+  const allTags = Array.from(new Set(recipes.flatMap((recipe) => recipeTagList(recipe.tags))));
 
   // apply filters + sort
-  const filtered = recipes.filter((r) => {
-    if (filterCategory && r.category !== filterCategory) return false;
+  const filtered = recipes.filter((recipe) => {
+    if (filterCategory && recipe.category !== filterCategory) return false;
     if (filterTags.length > 0) {
-      const tagList = recipeTagList(r.tags);
+      const tagList = recipeTagList(recipe.tags);
       if (!filterTags.some((tag) => tagList.includes(tag))) return false;
     }
-    if (filterDifficulty.length > 0 && !filterDifficulty.includes(r.difficulty || '')) return false;
-    if (filterMaxTime && r.prepTimeMinutes > Number(filterMaxTime)) return false;
-    if (filterMinMatch > 0 && matchOf(r).percent < filterMinMatch) return false;
+    if (filterDifficulty.length > 0 && !filterDifficulty.includes(recipe.difficulty || '')) {
+      return false;
+    }
+    if (filterMaxTime && recipe.prepTimeMinutes > Number(filterMaxTime)) return false;
+    if (filterMinMatch > 0 && matchOf(recipe).percent < filterMinMatch) return false;
     return true;
   });
 
@@ -140,7 +115,7 @@ export const HistoryPage: React.FC = () => {
       case 'time':
         return a.prepTimeMinutes - b.prepTimeMinutes;
       case 'difficulty':
-        return difficultyRank(a.difficulty) - difficultyRank(b.difficulty);
+        return historyDifficultyRank(a.difficulty) - historyDifficultyRank(b.difficulty);
       case 'name':
         return a.title.localeCompare(b.title);
       default:
@@ -148,14 +123,11 @@ export const HistoryPage: React.FC = () => {
     }
   });
 
-  const matchColor = (percent: number) =>
-    percent >= 80 ? 'text-leaf-600' : percent >= 50 ? 'text-brand-600' : 'text-berry-600';
-
   const hasActiveFilters =
-    filterCategory ||
+    Boolean(filterCategory) ||
     filterTags.length > 0 ||
     filterDifficulty.length > 0 ||
-    filterMaxTime ||
+    Boolean(filterMaxTime) ||
     filterMinMatch > 0;
 
   const clearFilters = () => {
@@ -172,226 +144,72 @@ export const HistoryPage: React.FC = () => {
       <div className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-gradient-to-b from-brand-50/70 to-transparent" />
 
       <div className="relative mx-auto max-w-7xl px-4 pb-14 pt-8 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3.5">
-            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-sun-500 text-white shadow-glow">
-              <History className="h-5.5 w-5.5" />
-            </span>
-            <div>
-              <h1 className="font-display text-2xl leading-tight text-ink sm:text-3xl">
-                Recipe history
-              </h1>
-              <p className="mt-0.5 text-[13px] text-muted">
-                {totalItems > 0
-                  ? `${totalItems} recipe${totalItems === 1 ? '' : 's'} generated`
-                  : 'Your generated recipes will appear here'}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 self-start sm:self-auto">
-            <Button
-              variant={showFilters ? 'primary' : 'secondary'}
-              size="sm"
-              onClick={() => setShowFilters((v) => !v)}
-            >
-              <Filter className="h-4 w-4" />
-              Filters
-              {hasActiveFilters && (
-                <span className="ml-1 grid h-4 w-4 place-items-center rounded-full bg-white/30 text-[9px] font-bold">
-                  !
-                </span>
-              )}
-            </Button>
-            <Button variant="secondary" onClick={() => navigate('/')} size="sm">
-              <Sparkles className="h-4 w-4 text-brand-500" />
-              New
-            </Button>
-          </div>
-        </div>
-
-        {/* Filters panel */}
-        {showFilters && (
-          <div className="mt-5 rounded-3xl border border-line bg-surface p-5 shadow-soft">
-            <div className="flex items-center justify-between">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                Filters & sorting
-              </p>
-              {hasActiveFilters && (
-                <button
-                  onClick={clearFilters}
-                  className="flex items-center gap-1 text-[11px] font-semibold text-berry-600 hover:text-berry-700"
-                >
-                  <X className="h-3 w-3" />
-                  Clear all
-                </button>
-              )}
-            </div>
-
-            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {/* Category */}
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
-                  Category
-                </span>
-                <select
-                  value={filterCategory}
-                  onChange={(e) => setFilterCategory(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-line-strong bg-white px-3 text-sm text-ink focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500/15"
-                >
-                  <option value="">All</option>
-                  {CATEGORY_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              {/* Difficulty */}
-              <div>
-                <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
-                  Difficulty
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {DIFFICULTY_OPTIONS.map((option) => (
-                    <button
-                      key={option.value}
-                      onClick={() => toggleDifficulty(option.value)}
-                      className={cn(
-                        'rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors',
-                        filterDifficulty.includes(option.value)
-                          ? 'bg-brand-500 text-white'
-                          : 'bg-canvas text-muted ring-1 ring-line hover:bg-canvas-2',
-                      )}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Tags */}
-              {allTags.length > 0 && (
-                <div className="sm:col-span-2 lg:col-span-4">
-                  <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
-                    Tags
+        <PageHeader
+          icon={<History className="h-5.5 w-5.5" />}
+          title="Recipe history"
+          subtitle={
+            totalItems > 0
+              ? `${totalItems} recipe${totalItems === 1 ? '' : 's'} generated`
+              : 'Your generated recipes will appear here'
+          }
+          actions={
+            <>
+              <Button
+                variant={showFilters ? 'primary' : 'secondary'}
+                size="sm"
+                onClick={() => setShowFilters((value) => !value)}
+              >
+                <Filter className="h-4 w-4" />
+                Filters
+                {hasActiveFilters && (
+                  <span className="ml-1 grid h-4 w-4 place-items-center rounded-full bg-white/30 text-[9px] font-bold">
+                    !
                   </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {allTags.map((tag) => (
-                      <button
-                        key={tag}
-                        onClick={() => toggleTag(tag)}
-                        className={cn(
-                          'rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors',
-                          filterTags.includes(tag)
-                            ? 'bg-brand-500 text-white'
-                            : 'bg-canvas text-muted ring-1 ring-line hover:bg-canvas-2',
-                        )}
-                      >
-                        #{tag}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
-                  Max time (min)
-                </span>
-                <select
-                  value={filterMaxTime}
-                  onChange={(e) => setFilterMaxTime(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-line-strong bg-white px-3 text-sm text-ink focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500/15"
-                >
-                  <option value="">Any</option>
-                  {MAX_TIME_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                )}
+              </Button>
+              <Button variant="secondary" onClick={() => navigate('/')} size="sm">
+                <Sparkles className="h-4 w-4 text-brand-500" />
+                New
+              </Button>
+            </>
+          }
+        />
 
-              {/* Sort */}
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
-                  Sort by
-                </span>
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as SortBy)}
-                  className="h-10 w-full rounded-xl border border-line-strong bg-white px-3 text-sm text-ink focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500/15"
-                >
-                  <option value="newest">Newest first</option>
-                  {HISTORY_SORT_OPTIONS.filter((option) => option.value !== 'newest').map(
-                    (option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ),
-                  )}
-                </select>
-              </label>
-            </div>
-
-            {/* Min match slider */}
-            <div className="mt-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold tracking-wide text-muted">
-                  Min. match: {filterMinMatch}%
-                </span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={10}
-                value={filterMinMatch}
-                onChange={(e) => setFilterMinMatch(Number(e.target.value))}
-                className="mt-1 w-full accent-brand-500"
-              />
-            </div>
-          </div>
+        {showFilters && (
+          <HistoryFilters
+            filterCategory={filterCategory}
+            onCategoryChange={setFilterCategory}
+            filterDifficulty={filterDifficulty}
+            onToggleDifficulty={toggleDifficulty}
+            filterTags={filterTags}
+            onToggleTag={toggleTag}
+            allTags={allTags}
+            filterMaxTime={filterMaxTime}
+            onMaxTimeChange={setFilterMaxTime}
+            sortBy={sortBy}
+            onSortChange={setSortBy}
+            minMatch={filterMinMatch}
+            onMinMatchChange={setFilterMinMatch}
+            hasActiveFilters={hasActiveFilters}
+            onClear={clearFilters}
+          />
         )}
 
         <div className="mt-7">
           {loading ? (
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {[0, 1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="overflow-hidden rounded-3xl border border-line bg-surface">
-                  <div className="relative h-40 bg-canvas-2">
-                    <span className="animate-shimmer absolute inset-0" />
-                  </div>
-                  <div className="space-y-3 p-5">
-                    <div className="h-5 w-2/3 animate-pulse rounded-lg bg-canvas-2" />
-                    <div className="h-3.5 w-full animate-pulse rounded-lg bg-canvas-2" />
-                    <div className="h-14 animate-pulse rounded-xl bg-canvas-2" />
-                  </div>
-                </div>
-              ))}
-            </div>
+            <RecipeGridSkeleton />
           ) : recipes.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-line-strong bg-white/60 px-6 py-14 text-center">
-              <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-brand-50 to-sun-50 text-brand-500 ring-1 ring-brand-100">
-                <ChefHat className="h-8 w-8" />
-              </span>
-              <h2 className="mt-4 font-display text-xl text-ink">No recipes yet</h2>
-              <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-muted">
-                Generate your first recipe and it will appear here.
-              </p>
-              <Button className="mt-5" onClick={() => navigate('/')}>
-                <Sparkles className="h-4 w-4" />
-                Generate recipe
-              </Button>
-            </div>
+            <HistoryEmptyState
+              filteredOut={false}
+              onClearFilters={clearFilters}
+              onGenerate={() => navigate('/')}
+            />
           ) : sorted.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-line-strong bg-white/60 px-6 py-14 text-center">
-              <p className="text-[13px] text-muted">No recipes match your filters.</p>
-              <Button className="mt-4" variant="secondary" onClick={clearFilters}>
-                Clear filters
-              </Button>
-            </div>
+            <HistoryEmptyState
+              filteredOut
+              onClearFilters={clearFilters}
+              onGenerate={() => navigate('/')}
+            />
           ) : (
             <div className="space-y-8">
               <p className="text-[12px] text-muted">
@@ -399,167 +217,30 @@ export const HistoryPage: React.FC = () => {
                 {hasActiveFilters && ' (filtered)'}
               </p>
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-                {sorted.map((recipe) => {
-                  const match = matchOf(recipe);
-                  return (
-                    <article
-                      key={recipe.id}
-                      onClick={() => navigate(`/recipes/${recipe.id}`)}
-                      className="group flex cursor-pointer flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-lift"
-                    >
-                      {recipe.imageData ? (
-                        <div className="relative h-40 overflow-hidden">
-                          <img
-                            src={recipe.imageData}
-                            alt={recipe.title}
-                            loading="lazy"
-                            onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).style.display = 'none';
-                            }}
-                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                          />
-                          <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-brand-700 shadow-xs">
-                            {dietLabel(recipe.dietType)}
-                          </span>
-                          {recipe.category && (
-                            <span className="absolute right-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-ink shadow-xs">
-                              {categoryLabel(recipe.category)}
-                            </span>
-                          )}
-                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 to-transparent" />
-                        </div>
-                      ) : (
-                        <div className="grid h-40 place-items-center bg-gradient-to-br from-brand-50 to-sun-50">
-                          <ChefHat className="h-8 w-8 text-brand-300" />
-                        </div>
-                      )}
-
-                      <div className="flex flex-1 flex-col p-5">
-                        <h3 className="font-display text-lg leading-snug text-ink transition-colors group-hover:text-brand-600">
-                          {recipe.title}
-                        </h3>
-                        <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-relaxed text-muted">
-                          {recipe.description}
-                        </p>
-
-                        {recipe.tags &&
-                          (() => {
-                            const tagList = recipeTagList(recipe.tags);
-                            if (tagList.length === 0) return null;
-                            return (
-                              <div className="mt-2 flex flex-wrap gap-1">
-                                {tagList.slice(0, 3).map((tag) => (
-                                  <span
-                                    key={tag}
-                                    className="rounded-full bg-canvas px-2 py-0.5 text-[9.5px] font-semibold text-muted ring-1 ring-line"
-                                  >
-                                    #{tag}
-                                  </span>
-                                ))}
-                              </div>
-                            );
-                          })()}
-
-                        {/* Match score */}
-                        {pantryNames.length > 0 && match.total > 0 && (
-                          <div className="mt-3">
-                            <div className="flex items-center justify-between text-[10.5px] font-semibold">
-                              <span className="text-muted">Match</span>
-                              <span className={matchColor(match.percent)}>
-                                {match.have}/{match.total} ({match.percent}%)
-                              </span>
-                            </div>
-                            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-canvas">
-                              <div
-                                className={cn(
-                                  'h-full rounded-full transition-all',
-                                  match.percent >= 80
-                                    ? 'bg-leaf-500'
-                                    : match.percent >= 50
-                                      ? 'bg-brand-500'
-                                      : 'bg-berry-500',
-                                )}
-                                style={{ width: `${match.percent}%` }}
-                              />
-                            </div>
-                          </div>
-                        )}
-
-                        <div className="mt-4 grid grid-cols-4 gap-1.5 text-center">
-                          {[
-                            ['kcal', recipe.calories, 'text-brand-600'],
-                            ['prot', `${recipe.proteins}g`, 'text-leaf-600'],
-                            ['fat', `${recipe.fats}g`, 'text-muted'],
-                            ['carb', `${recipe.carbs}g`, 'text-ink'],
-                          ].map(([label, value, color]) => (
-                            <div key={label} className="rounded-xl bg-canvas px-1 py-1.5">
-                              <span className="block text-[9px] font-bold uppercase tracking-wide text-muted">
-                                {label}
-                              </span>
-                              <span className={`text-[12.5px] font-extrabold ${color}`}>
-                                {value}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-
-                        <div className="mt-auto flex items-center justify-between pt-4 text-[12px]">
-                          <span className="flex items-center gap-2">
-                            <span className="font-semibold text-muted">
-                              {recipe.prepTimeMinutes} min
-                            </span>
-                            {recipe.difficulty && (
-                              <span className="rounded-full bg-canvas px-2 py-0.5 text-[10px] font-bold text-ink ring-1 ring-line">
-                                {difficultyStars(recipe.difficulty)}{' '}
-                                {difficultyLabel(recipe.difficulty)}
-                              </span>
-                            )}
-                          </span>
-                          <span className="flex items-center gap-1 font-bold text-brand-600 transition-transform group-hover:translate-x-0.5">
-                            View
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </span>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
+                {sorted.map((recipe) => (
+                  <RecipeCard
+                    key={recipe.id}
+                    recipe={recipe}
+                    onOpen={() => navigate(`/recipes/${recipe.id}`)}
+                    match={pantryNames.length > 0 ? matchOf(recipe) : null}
+                    matchLabel="Match"
+                    viewLabel="View"
+                  />
+                ))}
               </div>
 
-              {totalPages > 1 && (
-                <div className="flex items-center justify-center gap-3 border-t border-line pt-5">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setLoading(true);
-                      setPage((p) => Math.max(p - 1, 1));
-                    }}
-                    disabled={page <= 1}
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                    Previous
-                  </Button>
-
-                  <span className="rounded-full bg-white px-4 py-2 text-[12px] font-semibold text-muted ring-1 ring-line">
-                    Page <strong className="text-ink">{page}</strong> of{' '}
-                    <strong className="text-ink">{totalPages}</strong>
-                  </span>
-
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setLoading(true);
-                      setPage((p) => Math.min(p + 1, totalPages));
-                    }}
-                    disabled={page >= totalPages}
-                  >
-                    Next
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              )}
+              <RecipePagination
+                page={page}
+                totalPages={totalPages}
+                onPrevious={() => {
+                  setLoading(true);
+                  setPage((current) => Math.max(current - 1, 1));
+                }}
+                onNext={() => {
+                  setLoading(true);
+                  setPage((current) => Math.min(current + 1, totalPages));
+                }}
+              />
             </div>
           )}
         </div>
