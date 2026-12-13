@@ -26,8 +26,8 @@ export const LoginPage: React.FC = () => {
 
     try {
       const response = await api.post('/auth/login', { email, password });
-      const { user, token } = response.data;
-      login(token, user);
+      const { user } = response.data;
+      login(user);
       navigate('/');
     } catch (err) {
       console.error(err);
