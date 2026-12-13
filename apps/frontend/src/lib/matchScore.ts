@@ -196,11 +196,17 @@ export const isExcluded = (name: string, excludedTerms: string[] = []): boolean 
   });
 };
 
+export interface MatchResult {
+  have: number;
+  total: number;
+  percent: number;
+}
+
 export const computeMatch = (
   recipeIngredients: { name: string }[],
   pantryNames: string[],
   ownedNames: string[] = [],
-) => {
+): MatchResult => {
   const total = recipeIngredients?.length ?? 0;
   const have = (recipeIngredients || []).filter((ingredient) =>
     isInPantry(ingredient?.name ?? '', pantryNames, ownedNames),

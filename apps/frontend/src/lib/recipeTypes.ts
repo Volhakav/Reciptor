@@ -51,6 +51,34 @@ export interface Recipe {
   createdAt?: string;
 }
 
+/** Everything a recipe card needs. Kept strict so cards never format `undefined`. */
+export interface RecipeCardData {
+  id: string;
+  title: string;
+  description?: string;
+  imageData?: string;
+  calories: number;
+  proteins: number;
+  fats: number;
+  carbs: number;
+  prepTimeMinutes: number;
+  difficulty?: string;
+  dietType: string;
+  category?: string;
+  tags?: RecipeTags;
+  ingredients?: RecipeIngredient[];
+}
+
+/** Full recipe shape returned by the detail endpoint. */
+export interface RecipeDetailData extends RecipeCardData {
+  description: string;
+  ingredients: RecipeIngredient[];
+  instructions: RecipeInstruction[];
+  cookTimeMinutes?: number;
+  totalTimeMinutes?: number;
+  servings?: number;
+}
+
 /**
  * Flattens either tag representation (array or object) into a plain list.
  * Used by every page that shows or filters by tags.
