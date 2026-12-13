@@ -403,7 +403,7 @@ export class GeminiService {
 
   private async generateWithGemini(dto: GenerateRecipeDto): Promise<AiRecipePayload> {
     const response = await this.ai!.models.generateContent({
-      model: 'gemini-3.8-flash',
+      model: 'gemini-1.5-flash',
       contents: this.buildPrompt(dto),
       config: {
         responseMimeType: 'application/json',
