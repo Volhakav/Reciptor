@@ -18,7 +18,11 @@ import { ShoppingListPage } from './pages/ShoppingListPage';
 import { CategoryBrowsePage } from './pages/CategoryBrowsePage';
 
 const AppRoutes: React.FC = () => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, loading } = useAuth();
+
+  if (loading) {
+    return null;
+  }
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
