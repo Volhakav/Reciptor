@@ -30,7 +30,7 @@ export const GeneratorPage: React.FC = () => {
   const [pantryNames, setPantryNames] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [saved, setSaved] = useState(false);
+  const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const [shoppingOpen, setShoppingOpen] = useState(false);
   const [buyChecked, setBuyChecked] = useState<Set<number>>(new Set());
   const [copiedBuy, setCopiedBuy] = useState(false);
@@ -110,7 +110,7 @@ export const GeneratorPage: React.FC = () => {
     setError('');
     setLoading(true);
     setRecipes([]);
-    setSaved(false);
+    setSavedIds(new Set());
     setAddNotice(null);
 
     try {
@@ -138,10 +138,15 @@ export const GeneratorPage: React.FC = () => {
   };
 
   const handleSaveToFavorites = async () => {
-    if (!recipe?.id) return;
+    const recipeId = recipe?.id;
+    if (!recipeId) return;
     try {
-      await api.post(`/recipes/${recipe.id}/save`);
-      setSaved(true);
+      await api.post(`/recipes/${recipeId}/save`);
+      setSavedIds((prev) => {
+        const next = new Set(prev);
+        next.add(recipeId);
+        return next;
+      });
     } catch (err) {
       console.error(err);
     }
@@ -274,7 +279,7 @@ export const GeneratorPage: React.FC = () => {
                   dietType={dietType}
                   totalMinutes={totalMinutes}
                   pantryNames={pantryNames}
-                  saved={saved}
+                  saved={recipe.id ? savedIds.has(recipe.id) : false}
                   notice={addNotice}
                   onGenerate={handleGenerate}
                   onSave={handleSaveToFavorites}
