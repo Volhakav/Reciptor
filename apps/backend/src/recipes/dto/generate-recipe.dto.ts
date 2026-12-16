@@ -1,4 +1,4 @@
-import { IsArray, IsString, IsOptional, IsInt, IsEnum, Min, Max } from 'class-validator';
+import { IsArray, IsString, IsOptional, IsInt, IsEnum, Min, Max, MaxLength } from 'class-validator';
 
 export enum DietType {
   WEIGHT_LOSS = 'weight_loss',
@@ -91,8 +91,10 @@ export class GenerateRecipeDto {
   @Max(240)
   maxTimeMinutes?: number;
 
+  // Free text: the generator offers suggestions but accepts any cuisine.
   @IsOptional()
-  @IsEnum(Cuisine)
+  @IsString()
+  @MaxLength(50)
   cuisine?: string;
 
   @IsOptional()
