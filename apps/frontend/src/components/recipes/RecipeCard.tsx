@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, ChefHat } from 'lucide-react';
+import { ArrowRight, ChefHat, Trash2 } from 'lucide-react';
 import { cn } from '../../lib/cn';
 import type { MatchResult } from '../../lib/matchScore';
 import { recipeTagList, type RecipeCardData } from '../../lib/recipeTypes';
@@ -16,6 +16,8 @@ interface RecipeCardProps {
   match?: MatchResult | null;
   matchLabel?: string;
   viewLabel?: string;
+  onRemove?: () => void;
+  removing?: boolean;
 }
 
 const matchColor = (percent: number) =>
@@ -28,14 +30,31 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
   match,
   matchLabel = 'Pantry match',
   viewLabel = 'View recipe',
+  onRemove,
+  removing = false,
 }) => {
   const tagList = recipeTagList(recipe.tags).slice(0, 3);
 
   return (
     <article
       onClick={onOpen}
-      className="group flex cursor-pointer flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-lift"
+      className="group relative flex cursor-pointer flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-lift"
     >
+      {onRemove && (
+        <button
+          type="button"
+          aria-label={`Remove ${recipe.title} from saved`}
+          title="Remove from saved"
+          disabled={removing}
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemove();
+          }}
+          className="absolute right-3 top-[7.25rem] z-10 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-berry-600 shadow-xs ring-1 ring-line transition hover:bg-berry-50 disabled:opacity-50"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      )}
       {recipe.imageData ? (
         <div className="relative h-40 overflow-hidden">
           <img

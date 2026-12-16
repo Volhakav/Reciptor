@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Filter, History, Sparkles } from 'lucide-react';
-import { api } from '../api/client';
 import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
 import { RecipeCard } from '../components/recipes/RecipeCard';
@@ -9,23 +8,18 @@ import { RecipeGridSkeleton } from '../components/recipes/RecipeGridSkeleton';
 import { RecipePagination } from '../components/recipes/RecipePagination';
 import { HistoryEmptyState } from '../components/history/HistoryEmptyState';
 import { HistoryFilters } from '../components/history/HistoryFilters';
-import {
-  historyDifficultyRank,
-  type HistoryRecipe,
-  type HistorySortBy,
-} from '../components/history/types';
-import { collectPantryNames, computeMatch, type MatchResult } from '../lib/matchScore';
-import { recipeTagList } from '../lib/recipeTypes';
+import type { HistoryRecipe, HistorySortBy } from '../components/history/types';
+import { computeMatch, type MatchResult } from '../lib/matchScore';
+import { ErrorBanner } from '../components/ui/ErrorBanner';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { usePantryNames } from '../hooks/usePantryNames';
+import { useRecipeList } from '../hooks/useRecipeList';
 
 export const HistoryPage: React.FC = () => {
-  const [recipes, setRecipes] = useState<HistoryRecipe[]>([]);
-  const [pantryNames, setPantryNames] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
+  const pantryNames = usePantryNames();
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalItems, setTotalItems] = useState(0);
 
-  // filters
+  // filters (applied on the server, across all pages)
   const [showFilters, setShowFilters] = useState(false);
   const [filterCategory, setFilterCategory] = useState('');
   const [filterTags, setFilterTags] = useState<string[]>([]);
@@ -37,40 +31,31 @@ export const HistoryPage: React.FC = () => {
   const navigate = useNavigate();
   const limit = 9;
 
-  useEffect(() => {
-    let active = true;
-    api
-      .get('/recipes/history', { params: { page, limit } })
-      .then((response) => {
-        if (!active) return;
-        if (response.data.data) {
-          setRecipes(response.data.data);
-          setTotalPages(response.data.totalPages || 1);
-          setTotalItems(response.data.total || 0);
-        } else {
-          setRecipes(response.data);
-        }
-      })
-      .catch((err) => {
-        console.error('Failed to fetch history:', err);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [page, limit]);
+  const filters = useDebouncedValue({
+    category: filterCategory,
+    tags: filterTags,
+    difficulty: filterDifficulty,
+    maxTime: filterMaxTime,
+    minMatch: filterMinMatch,
+    sortBy,
+  });
 
-  // fetch pantry for match scores
-  useEffect(() => {
-    api
-      .get('/pantry')
-      .then((res) => {
-        setPantryNames(collectPantryNames(res.data));
-      })
-      .catch(() => {});
-  }, []);
+  const {
+    items: recipes,
+    total: totalItems,
+    totalPages,
+    availableTags: allTags,
+    loading,
+    error,
+  } = useRecipeList<HistoryRecipe>('/recipes/history', page, limit, filters);
+
+  // Any filter change goes back to the first page.
+  const changeFilter =
+    <T,>(setter: (value: T) => void) =>
+    (value: T) => {
+      setter(value);
+      setPage(1);
+    };
 
   const matchOf = (recipe: HistoryRecipe): MatchResult => {
     if (!recipe.ingredients || recipe.ingredients.length === 0) {
@@ -85,43 +70,13 @@ export const HistoryPage: React.FC = () => {
         ? prev.filter((value) => value !== difficulty)
         : [...prev, difficulty],
     );
+    setPage(1);
   };
 
   const toggleTag = (tag: string) => {
     setFilterTags((prev) => (prev.includes(tag) ? prev.filter((x) => x !== tag) : [...prev, tag]));
+    setPage(1);
   };
-
-  const allTags = Array.from(new Set(recipes.flatMap((recipe) => recipeTagList(recipe.tags))));
-
-  // apply filters + sort
-  const filtered = recipes.filter((recipe) => {
-    if (filterCategory && recipe.category !== filterCategory) return false;
-    if (filterTags.length > 0) {
-      const tagList = recipeTagList(recipe.tags);
-      if (!filterTags.some((tag) => tagList.includes(tag))) return false;
-    }
-    if (filterDifficulty.length > 0 && !filterDifficulty.includes(recipe.difficulty || '')) {
-      return false;
-    }
-    if (filterMaxTime && recipe.prepTimeMinutes > Number(filterMaxTime)) return false;
-    if (filterMinMatch > 0 && matchOf(recipe).percent < filterMinMatch) return false;
-    return true;
-  });
-
-  const sorted = [...filtered].sort((a, b) => {
-    switch (sortBy) {
-      case 'match':
-        return matchOf(b).percent - matchOf(a).percent;
-      case 'time':
-        return a.prepTimeMinutes - b.prepTimeMinutes;
-      case 'difficulty':
-        return historyDifficultyRank(a.difficulty) - historyDifficultyRank(b.difficulty);
-      case 'name':
-        return a.title.localeCompare(b.title);
-      default:
-        return 0; // newest (already sorted by createdAt)
-    }
-  });
 
   const hasActiveFilters =
     Boolean(filterCategory) ||
@@ -137,6 +92,7 @@ export const HistoryPage: React.FC = () => {
     setFilterMaxTime('');
     setFilterMinMatch(0);
     setSortBy('newest');
+    setPage(1);
   };
 
   return (
@@ -178,46 +134,41 @@ export const HistoryPage: React.FC = () => {
         {showFilters && (
           <HistoryFilters
             filterCategory={filterCategory}
-            onCategoryChange={setFilterCategory}
+            onCategoryChange={changeFilter(setFilterCategory)}
             filterDifficulty={filterDifficulty}
             onToggleDifficulty={toggleDifficulty}
             filterTags={filterTags}
             onToggleTag={toggleTag}
             allTags={allTags}
             filterMaxTime={filterMaxTime}
-            onMaxTimeChange={setFilterMaxTime}
+            onMaxTimeChange={changeFilter(setFilterMaxTime)}
             sortBy={sortBy}
-            onSortChange={setSortBy}
+            onSortChange={changeFilter(setSortBy)}
             minMatch={filterMinMatch}
-            onMinMatchChange={setFilterMinMatch}
+            onMinMatchChange={changeFilter(setFilterMinMatch)}
             hasActiveFilters={hasActiveFilters}
             onClear={clearFilters}
           />
         )}
 
         <div className="mt-7">
+          {error && <ErrorBanner message={error} className="mb-5" />}
           {loading ? (
             <RecipeGridSkeleton />
           ) : recipes.length === 0 ? (
             <HistoryEmptyState
-              filteredOut={false}
-              onClearFilters={clearFilters}
-              onGenerate={() => navigate('/')}
-            />
-          ) : sorted.length === 0 ? (
-            <HistoryEmptyState
-              filteredOut
+              filteredOut={hasActiveFilters}
               onClearFilters={clearFilters}
               onGenerate={() => navigate('/')}
             />
           ) : (
             <div className="space-y-8">
               <p className="text-[12px] text-muted">
-                Showing {sorted.length} of {recipes.length} recipes
+                Showing {recipes.length} of {totalItems} recipes
                 {hasActiveFilters && ' (filtered)'}
               </p>
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-                {sorted.map((recipe) => (
+                {recipes.map((recipe) => (
                   <RecipeCard
                     key={recipe.id}
                     recipe={recipe}
@@ -232,14 +183,8 @@ export const HistoryPage: React.FC = () => {
               <RecipePagination
                 page={page}
                 totalPages={totalPages}
-                onPrevious={() => {
-                  setLoading(true);
-                  setPage((current) => Math.max(current - 1, 1));
-                }}
-                onNext={() => {
-                  setLoading(true);
-                  setPage((current) => Math.min(current + 1, totalPages));
-                }}
+                onPrevious={() => setPage((current) => Math.max(current - 1, 1))}
+                onNext={() => setPage((current) => Math.min(current + 1, totalPages))}
               />
             </div>
           )}

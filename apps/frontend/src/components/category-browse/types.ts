@@ -1,12 +1,7 @@
 export interface CategoryRecipe {
   id: string;
   title: string;
-  description?: string;
-  imageData?: string;
-  category?: string;
-  dietType?: string;
-  prepTimeMinutes?: number;
-  difficulty?: string;
+  category?: string | null;
 }
 
 export interface SavedCategoryRecipe {
@@ -18,5 +13,6 @@ export interface CategoryGroup {
   key: string;
   label: string;
   icon: string;
+  total: number;
   recipes: SavedCategoryRecipe[];
 }

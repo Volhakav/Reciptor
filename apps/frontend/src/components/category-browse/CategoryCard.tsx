@@ -29,7 +29,7 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
             {category.label}
           </h3>
           <span className="text-[11px] font-bold uppercase tracking-wide text-muted">
-            {category.recipes.length} recipes
+            {category.total} recipes
           </span>
         </div>
       </div>
@@ -51,7 +51,7 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
             <span className="truncate text-[12px] text-ink">{recipe.recipe.title}</span>
           </div>
         ))}
-        {category.recipes.length > 6 && (
+        {category.total > category.recipes.length && (
           <div className="mt-1 flex items-center justify-center">
             <Button
               size="sm"
@@ -61,7 +61,7 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
                 onViewAll();
               }}
             >
-              View all ({category.recipes.length})
+              View all ({category.total})
             </Button>
           </div>
         )}

@@ -20,22 +20,19 @@ export const CategoryBrowsePage: React.FC = () => {
   useEffect(() => {
     let active = true;
     api
-      .get('/recipes/favorites', { params: { page: 1, limit: 100 } })
+      .get<{ groups: Record<string, { total: number; recipes: SavedCategoryRecipe[] }> }>(
+        '/recipes/favorites/categories',
+      )
       .then((res) => {
         if (!active) return;
-        const favorites: SavedCategoryRecipe[] = res.data.data || [];
-
-        const grouped = favorites.reduce<Record<string, SavedCategoryRecipe[]>>((acc, item) => {
-          const key = item.recipe.category || 'snack';
-          (acc[key] = acc[key] || []).push(item);
-          return acc;
-        }, {});
+        const { groups } = res.data;
 
         const categoryList: CategoryGroup[] = CATEGORY_OPTIONS.map((option) => ({
           key: option.value,
           label: categoryLabel(option.value),
           icon: option.icon,
-          recipes: grouped[option.value] || [],
+          total: groups[option.value]?.total ?? 0,
+          recipes: groups[option.value]?.recipes ?? [],
         }));
 
         setCategories(categoryList);
@@ -63,7 +60,7 @@ export const CategoryBrowsePage: React.FC = () => {
     );
   }
 
-  const totalRecipes = categories.reduce((sum, category) => sum + category.recipes.length, 0);
+  const totalRecipes = categories.reduce((sum, category) => sum + category.total, 0);
 
   return (
     <div className="relative min-h-screen bg-canvas pb-14 text-ink">

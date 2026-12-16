@@ -1,6 +1,6 @@
 import React from 'react';
 import { Salad } from 'lucide-react';
-import { computeMatch, isInPantry } from '../../lib/matchScore';
+import { computeMatch, isInPantry } from '@reciptor/shared';
 import type { RecipeIngredient } from '../../lib/recipeTypes';
 
 interface RecipePantryIngredientsProps {
