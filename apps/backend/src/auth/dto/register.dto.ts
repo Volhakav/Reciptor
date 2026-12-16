@@ -4,7 +4,6 @@ import {
   MinLength,
   MaxLength,
   Matches,
-  IsInt,
   IsDateString,
   IsOptional,
 } from 'class-validator';
@@ -27,9 +26,6 @@ export class RegisterDto {
       'Password must contain at least one uppercase letter, one lowercase letter, and one digit.',
   })
   password: string;
-
-  @IsInt()
-  age: number;
 
   @IsString()
   gender: string;
