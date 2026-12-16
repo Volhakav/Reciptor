@@ -1,1 +1,1 @@
-export * from './ingredient-matching';
+export * from './ingredient-matching.js';
