@@ -14,7 +14,14 @@
     "db:down": "docker-compose down",
     "db:migrate": "pnpm --filter backend exec prisma migrate dev",
     "db:studio": "pnpm --filter backend exec prisma studio",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test": "pnpm test:unit && pnpm test:integration && pnpm test:e2e",
+    "test:unit": "pnpm --filter @reciptor/shared test && pnpm --filter backend test:unit && pnpm --filter frontend test && pnpm test:sus",
+    "test:integration": "pnpm --filter backend test:integration",
+    "test:e2e": "pnpm --filter e2e test",
+    "test:e2e:install": "pnpm --filter e2e install:browsers",
+    "test:sus": "node --test docs/usability/sus-score.test.mjs",
+    "test:sus:score": "node docs/usability/sus-score.mjs"
   },
   "keywords": [],
   "author": "",

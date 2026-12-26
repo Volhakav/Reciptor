@@ -6,3 +6,7 @@ build
 .next
 coverage
 *.log
+# Playwright
+test-results
+playwright-report
+blob-report
