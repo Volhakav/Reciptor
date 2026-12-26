@@ -14,6 +14,7 @@ import { RecipeInstructions } from '../components/recipe-detail/RecipeInstructio
 import { RecipeMacros } from '../components/recipe-detail/RecipeMacros';
 import { RecipeServingsControl } from '../components/recipe-detail/RecipeServingsControl';
 import { RecipeTimeSummary } from '../components/recipe-detail/RecipeTimeSummary';
+import { scaleAmount } from '../lib/servings';
 
 export const RecipeDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -59,8 +60,7 @@ export const RecipeDetailPage: React.FC = () => {
 
   const isMissing = (ingredientName: string) => !isInPantry(ingredientName, pantryNames);
   const baseServings = recipe?.servings || 1;
-  const scale = servings / baseServings;
-  const scaledAmount = (amount: number) => Math.max(0.5, Math.round(amount * scale * 10) / 10);
+  const scaledAmount = (amount: number) => scaleAmount(amount, servings, baseServings);
   const totalTime =
     recipe?.totalTimeMinutes ?? (recipe?.prepTimeMinutes ?? 0) + (recipe?.cookTimeMinutes ?? 0);
 
