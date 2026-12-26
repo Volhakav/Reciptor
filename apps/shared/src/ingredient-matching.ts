@@ -109,16 +109,7 @@ export const EXCLUSION_GROUPS: Record<string, string[]> = {
     'barley',
     'rye',
   ],
-  nut: [
-    'almond',
-    'walnut',
-    'peanut',
-    'cashew',
-    'hazelnut',
-    'pistachio',
-    'pecan',
-    'nut',
-  ],
+  nut: ['almond', 'walnut', 'peanut', 'cashew', 'hazelnut', 'pistachio', 'pecan', 'nut'],
   egg: ['egg', 'eggs'],
   fish: ['fish', 'salmon', 'tuna', 'cod', 'trout', 'herring', 'sardine'],
   shellfish: ['shrimp', 'prawn', 'crab', 'lobster', 'mussel', 'clam', 'oyster'],
@@ -187,8 +178,7 @@ export const namesMatch = (a: string, b: string): boolean => {
   if (tokensA.length === 0 || tokensB.length === 0) return false;
   if (tokensA.join(' ') === tokensB.join(' ')) return true;
 
-  const [small, big] =
-    tokensA.length <= tokensB.length ? [tokensA, tokensB] : [tokensB, tokensA];
+  const [small, big] = tokensA.length <= tokensB.length ? [tokensA, tokensB] : [tokensB, tokensA];
   return small.every((token) => big.includes(token));
 };
 
@@ -207,17 +197,13 @@ export const containsTokens = (text?: string | null, term?: string | null): bool
  * first (so "dairy" blocks "milk", "cheese", etc.) and falling back to direct
  * token matching otherwise.
  */
-export const textMentionsAny = (
-  text?: string | null,
-  terms: string[] = [],
-): boolean => {
+export const textMentionsAny = (text?: string | null, terms: string[] = []): boolean => {
   if (!text) return false;
 
   return terms.some((term) => {
     const key = ingredientTokens(term).join(' ');
     const group = EXCLUSION_GROUPS[key];
-    if (group && group.some((grouped) => containsTokens(text, grouped)))
-      return true;
+    if (group && group.some((grouped) => containsTokens(text, grouped))) return true;
     return containsTokens(text, term);
   });
 };
@@ -234,8 +220,7 @@ export const isPantryStaple = (name: string): boolean => {
   return PANTRY_STAPLES.some((staple) => {
     const stapleTokens = ingredientTokens(staple);
     if (stapleTokens.length === 0) return false;
-    if (stapleTokens.length === 1)
-      return tokens.length === 1 && tokens[0] === stapleTokens[0];
+    if (stapleTokens.length === 1) return tokens.length === 1 && tokens[0] === stapleTokens[0];
     return stapleTokens.every((token) => tokens.includes(token));
   });
 };
@@ -259,9 +244,7 @@ export const isInPantry = (
  * manually excluded ingredients).
  */
 export const isExcluded = (name: string, excludedTerms: string[] = []): boolean => {
-  const terms = (excludedTerms || [])
-    .map((term) => String(term ?? '').trim())
-    .filter(Boolean);
+  const terms = (excludedTerms || []).map((term) => String(term ?? '').trim()).filter(Boolean);
 
   return terms.some((term) => {
     const key = ingredientTokens(term).join(' ');
@@ -308,9 +291,7 @@ export interface PantryEntry {
  * Flattens a `/pantry` API response into a list of product names plus their
  * aliases, so matching also works for alternative names stored in products.
  */
-export const collectPantryNames = (
-  pantryItems: PantryEntry[] | undefined | null,
-): string[] => {
+export const collectPantryNames = (pantryItems: PantryEntry[] | undefined | null): string[] => {
   const names = new Set<string>();
 
   for (const item of pantryItems || []) {
