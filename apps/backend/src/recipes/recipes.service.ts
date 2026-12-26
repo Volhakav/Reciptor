@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { GeminiService } from '../gemini/gemini.service';
@@ -27,6 +27,9 @@ const ALLERGEN_EXCLUSIONS: Record<string, string> = {
 
 // Prisma expects plain JSON values; the recipe shapes are structurally compatible
 // but lack the index signatures Prisma's JSON types require.
+// Max AI generations (button clicks, not recipes) per user per day.
+const DAILY_GENERATION_LIMIT = Number(process.env.DAILY_GENERATION_LIMIT) || 10;
+
 const toJsonValue = (value: object): Prisma.InputJsonValue =>
   JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 
@@ -38,8 +41,59 @@ export class RecipesService {
     private readonly preferencesService: PreferencesService,
   ) {}
 
+  // Atomically takes one of the user's daily generations or throws 429.
+  // Doing it in a single conditional UPDATE keeps parallel requests from
+  // slipping past the limit.
+  private async reserveGeneration(userId: string): Promise<void> {
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+
+    // First request of a new day: reset the counter.
+    await this.prisma.user.updateMany({
+      where: { id: userId, lastGenDate: { lt: startOfDay } },
+      data: { dailyGenerations: 0, lastGenDate: new Date() },
+    });
+
+    const { count } = await this.prisma.user.updateMany({
+      where: { id: userId, dailyGenerations: { lt: DAILY_GENERATION_LIMIT } },
+      data: { dailyGenerations: { increment: 1 }, lastGenDate: new Date() },
+    });
+
+    if (count === 0) {
+      throw new HttpException(
+        `Daily limit of ${DAILY_GENERATION_LIMIT} recipe generations reached. Try again tomorrow.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
+  private async releaseGeneration(userId: string): Promise<void> {
+    await this.prisma.user.updateMany({
+      where: { id: userId, dailyGenerations: { gt: 0 } },
+      data: { dailyGenerations: { decrement: 1 } },
+    });
+  }
+
   // 1. Generate new recipes via Gemini AI and store in PostgreSQL
   async generate(dto: GenerateRecipeDto, userId?: string) {
+    if (!userId) return this.generateAndSave(dto);
+
+    await this.reserveGeneration(userId);
+    try {
+      const saved = await this.generateAndSave(dto, userId);
+      // Nothing came from an AI provider (offline fallback only): no API quota
+      // was used, so the user keeps this generation.
+      if (saved.every((recipe) => recipe.source === 'fallback')) {
+        await this.releaseGeneration(userId);
+      }
+      return saved;
+    } catch (error) {
+      await this.releaseGeneration(userId);
+      throw error;
+    }
+  }
+
+  private async generateAndSave(dto: GenerateRecipeDto, userId?: string) {
     // Never mutate the caller's DTO — work on a shallow copy so the original
     // request object stays intact for any further reuse or logging.
     const effectiveDto = { ...dto };
