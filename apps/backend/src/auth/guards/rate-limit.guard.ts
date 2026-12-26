@@ -18,8 +18,8 @@ export class RateLimitGuard implements CanActivate {
   private readonly logger = new Logger(RateLimitGuard.name);
   private readonly buckets = new Map<string, { count: number; resetAt: number }>();
 
-  // 5 requests per minute per IP.
-  private readonly maxRequests = 5;
+  // 5 requests per minute per IP by default (AUTH_RATE_LIMIT_MAX overrides it, e.g. in e2e runs).
+  private readonly maxRequests = Number(process.env.AUTH_RATE_LIMIT_MAX) || 5;
   private readonly windowMs = 60_000;
 
   private getIp(request: Request & { socket?: { remoteAddress?: string } }): string {

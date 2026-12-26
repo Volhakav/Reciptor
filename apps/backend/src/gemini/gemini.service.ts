@@ -15,6 +15,11 @@ import {
   textMentionsAny,
 } from '@reciptor/shared';
 
+// Overridable so end-to-end tests can point the app at a local fake server
+// instead of the real services. Defaults are the production endpoints.
+const GROQ_CHAT_URL = process.env.GROQ_API_URL ?? 'https://api.groq.com/openai/v1/chat/completions';
+const MEALDB_BASE_URL = process.env.MEALDB_API_URL ?? 'https://www.themealdb.com/api/json/v1/1';
+
 interface GroqChoice {
   message?: { content?: string };
 }
@@ -383,7 +388,7 @@ export class GeminiService {
   }
 
   private async generateWithGroq(dto: GenerateRecipeDto, apiKey: string): Promise<AiRecipePayload> {
-    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    const response = await fetch(GROQ_CHAT_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -931,7 +936,7 @@ export class GeminiService {
   }
 
   private async mealDbSearch(query: string): Promise<MealDbMeal[]> {
-    const url = `https://www.themealdb.com/api/json/v1/1/search.php?s=${encodeURIComponent(query)}`;
+    const url = `${MEALDB_BASE_URL}/search.php?s=${encodeURIComponent(query)}`;
     const response = await this.httpGet(url, 4000);
     if (!response.ok) return [];
     const json = (await response.json()) as MealDbResponse;
@@ -971,7 +976,7 @@ export class GeminiService {
   }
 
   private async mealDbRequest(query: string, timeoutMs = 4000): Promise<MealDbMeal[]> {
-    const url = `https://www.themealdb.com/api/json/v1/1/${query}`;
+    const url = `${MEALDB_BASE_URL}/${query}`;
     const response = await this.httpGet(url, timeoutMs);
     if (!response.ok) return [];
     const json = (await response.json()) as MealDbResponse;

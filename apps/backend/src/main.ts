@@ -1,7 +1,6 @@
-import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import * as cookieParser from 'cookie-parser';
+import { configureApp } from './app.setup';
 
 function requireEnv(key: string): string {
   const value = process.env[key];
@@ -23,13 +22,7 @@ async function bootstrap() {
   }
 
   const app = await NestFactory.create(AppModule);
-  // Validate and type-convert every incoming DTO; unknown fields are stripped.
-  app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true }));
-  app.use(cookieParser());
-  app.enableCors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
-    credentials: true,
-  });
+  configureApp(app);
   const port = process.env.PORT || 3001;
   await app.listen(port);
   console.log(`NestJS Backend running on: http://localhost:${port}`);
