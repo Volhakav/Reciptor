@@ -124,3 +124,22 @@ git commit -m "feat: setup project structure"
 # Push commits to remote repository
 git push origin main
 ```
+
+---
+
+## 🧪 6. Tests
+
+```bash
+# One-time setup
+pnpm db:up                 # PostgreSQL (needed for integration + e2e)
+pnpm test:e2e:install      # download Chromium for Playwright
+
+pnpm test:unit             # unit tests: shared, backend, frontend, SUS script
+pnpm test:integration      # backend API + real database, AI mocked
+pnpm test:e2e              # Playwright, main user scenario
+pnpm test                  # all of the above
+
+pnpm --filter e2e test:headed             # watch the browser
+pnpm --filter e2e report                  # open the last HTML report
+pnpm test:sus:score docs/usability/responses.csv   # SUS score from survey answers
+```

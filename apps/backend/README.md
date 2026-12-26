@@ -8,7 +8,7 @@ favorites/history.
 
 - **Framework:** NestJS 11 (TypeScript)
 - **ORM:** Prisma + PostgreSQL
-- **Authentication:** JWT (`passport-jwt`) + bcrypt
+- **Authentication:** JWT in an `HttpOnly` cookie (`passport-jwt`, Bearer header accepted too) + bcrypt
 - **AI:** Groq (`openai/gpt-oss-120b`), Google Gemini
 - **Images:** Pexels, Unsplash, TheMealDB, generated SVG fallback
 
@@ -44,15 +44,29 @@ DATABASE_URL="postgresql://postgres:postgres_password@localhost:5432/mydb?schema
 JWT_SECRET="change-me"
 PORT=3001
 
-# Optional – the API still works without them (offline fallback)
+# At least one of the two AI keys is required to start the server
 GEMINI_API_KEY=
 GROQ_API_KEY=
+
+# Optional – without them the service uses TheMealDB or a generated SVG
 PEXELS_API_KEY=
 UNSPLASH_API_KEY=
+
+# Optional tuning
+DAILY_GENERATION_LIMIT=10   # AI generations per user per day
+FRONTEND_URL=http://localhost:5173   # allowed CORS origin
 ```
 
-`GEMINI_API_KEY` / `GROQ_API_KEY` enable AI generation. `PEXELS_API_KEY` / `UNSPLASH_API_KEY`
-enable higher-quality photo search; without them the service uses TheMealDB or a generated SVG.
+`GEMINI_API_KEY` / `GROQ_API_KEY` enable AI generation (the server refuses to start with neither).
+If the providers are down at runtime, the offline generator still returns three recipes.
+`PEXELS_API_KEY` / `UNSPLASH_API_KEY` enable higher-quality photo search.
+
+### Tests
+
+```bash
+pnpm --filter backend test:unit          # no database needed
+pnpm --filter backend test:integration   # needs PostgreSQL (pnpm db:up); uses schema "reciptor_test"
+```
 
 ### 4. Set up the database
 

@@ -35,7 +35,7 @@ pnpm --filter frontend preview # serve the production build
 
 ```
 src/
-  api/client.ts          Axios instance, JWT header + 401 auto-logout
+  api/client.ts          Axios instance (cookies, `VITE_API_URL`) + 401 auto-logout
   components/
     ui/                  Button, Field, PageHeader, ErrorBanner and other atoms
     recipes/             Shared recipe card, step list, pagination, tag chips
@@ -49,7 +49,7 @@ src/
     category-browse/     Category card and empty state
     register/            Multi-step registration fields
   context/
-    AuthContext.tsx      AuthProvider component (user/token state + login/logout)
+    AuthContext.tsx      AuthProvider component (user state + login/logout)
     auth-context.ts      AuthContext + useAuth hook (kept separate for fast refresh)
   lib/
     errors.ts            getErrorMessage(error: unknown, fallback)
@@ -86,10 +86,17 @@ pages are redirected to the generator.
 
 ### Authentication
 
-`AuthProvider` initialises `user` and `token` from `localStorage`, exposes `login`, `logout` and
-`isAuthenticated`, and `useAuth()` reads the context. The Axios client attaches
-`Authorization: Bearer <token>` to every request. A `401` response removes the stored session and
-redirects to `/login`.
+`AuthProvider` initialises `user` (the profile only) from `localStorage`, exposes `login`, `logout`
+and `isAuthenticated`, and `useAuth()` reads the context. The JWT itself lives in an `HttpOnly`
+cookie set by the API; the Axios client sends it with `withCredentials`. `logout()` calls
+`POST /auth/logout` so the server clears the cookie. A `401` response removes the stored profile
+and redirects to `/login`.
+
+### Tests
+
+```bash
+pnpm --filter frontend test      # Vitest + Testing Library (jsdom), no backend needed
+```
 
 ### Recipe Generator (`/`)
 
