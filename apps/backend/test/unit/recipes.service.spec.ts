@@ -171,6 +171,22 @@ describe('RecipesService.getHistory', () => {
     ]);
   });
 
+  it('counts cooking time in the time filter and sort', async () => {
+    const prisma = fakePrisma();
+    prisma.recipe.findMany.mockImplementation(async () => [
+      { ...RECIPES[1], id: 'slow', title: 'Slow roast', prepTimeMinutes: 15, cookTimeMinutes: 90 },
+      { ...RECIPES[1], id: 'quick', title: 'Quick eggs', prepTimeMinutes: 20, cookTimeMinutes: 5 },
+    ]);
+    const timed = makeService(prisma);
+
+    const filtered = await timed.getHistory(USER, { maxTime: 30 });
+    expect(filtered.total).toBe(1);
+
+    await timed.getHistory(USER, { sortBy: 'time' });
+    const pageIds = prisma.recipe.findMany.mock.calls.at(-1)![0].where.id.in;
+    expect(pageIds).toEqual(['quick', 'slow']);
+  });
+
   it('combines filters', async () => {
     const result = await service.getHistory(USER, {
       category: 'dinner',

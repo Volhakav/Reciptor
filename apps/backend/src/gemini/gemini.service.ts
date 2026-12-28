@@ -13,6 +13,7 @@ import {
   namesMatch,
   normalizeIngredientName,
   textMentionsAny,
+  totalMinutes,
 } from '@reciptor/shared';
 
 // Overridable so end-to-end tests can point the app at a local fake server
@@ -301,7 +302,8 @@ export class GeminiService {
       `Target diet type: ${dto.dietType} (e.g. weight_loss for lower calories/carbs, weight_gain for higher protein/calories, keto for low carb).`,
     );
     if (dto.cuisine) lines.push(`Cuisine style: ${dto.cuisine}.`);
-    if (dto.maxTimeMinutes) lines.push(`Maximum preparation time: ${dto.maxTimeMinutes} minutes.`);
+    if (dto.maxTimeMinutes)
+      lines.push(`Maximum total time (preparation + cooking): ${dto.maxTimeMinutes} minutes.`);
     if (dto.excludeIngredients && dto.excludeIngredients.length > 0) {
       lines.push(
         `Do NOT use these ingredients anywhere (allergies/restrictions): ${dto.excludeIngredients.join(', ')}. They must not appear in the ingredients list, title or instructions.`,
@@ -386,7 +388,7 @@ export class GeminiService {
       '- cookTimeMinutes: cooking/baking time only (without preparation).',
       '- servings: number of portions.',
     );
-    lines.push('- Keep prepTimeMinutes <= ' + (dto.maxTimeMinutes || 120) + '.');
+    lines.push('- Keep prepTimeMinutes + cookTimeMinutes <= ' + (dto.maxTimeMinutes || 120) + '.');
 
     return lines.join('\n');
   }
@@ -691,7 +693,7 @@ export class GeminiService {
       if (!recipe) continue;
 
       // Over the time limit: drop it. Rewriting the number would not make the dish faster.
-      if (dto.maxTimeMinutes && recipe.prepTimeMinutes > dto.maxTimeMinutes) continue;
+      if (dto.maxTimeMinutes && totalMinutes(recipe) > dto.maxTimeMinutes) continue;
 
       const key = normalizeIngredientName(String(recipe.title ?? ''));
       if (!key || seen.has(key)) continue;

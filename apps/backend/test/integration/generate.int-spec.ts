@@ -68,7 +68,29 @@ describe('Recipe generation (AI provider mocked)', () => {
     expect(sent.model).toBe('openai/gpt-oss-120b');
     const prompt = JSON.stringify(sent.messages);
     expect(prompt).toContain('egg, rice');
-    expect(prompt).toContain('Maximum preparation time: 30 minutes');
+    expect(prompt).toContain('Maximum total time (preparation + cooking): 30 minutes');
+  });
+
+  it('drops a recipe with short preparation but long cooking', async () => {
+    const { agent } = await registerUser(app);
+    network.setGroq({
+      kind: 'recipes',
+      recipes: [
+        aiRecipe('Slow roast', {
+          prepTimeMinutes: 15,
+          cookTimeMinutes: 90,
+          totalTimeMinutes: 105,
+        }),
+        aiRecipe('Plain rice'),
+        aiRecipe('Egg rice'),
+      ],
+    });
+
+    const response = await agent.post('/recipes/generate').send({ ...payload, maxTimeMinutes: 30 });
+
+    expect(response.status).toBe(201);
+    expect(response.body.map((r: { title: string }) => r.title)).not.toContain('Slow roast');
+    expect(response.body).toHaveLength(3);
   });
 
   it('applies saved preferences: allergens are always excluded from the prompt and the result', async () => {

@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { GeminiService } from '../gemini/gemini.service';
 import { GenerateRecipeDto } from './dto/generate-recipe.dto';
 import { PreferencesService } from '../preferences/preferences.service';
-import { collectPantryNames, computeMatch } from '@reciptor/shared';
+import { collectPantryNames, computeMatch, totalMinutes } from '@reciptor/shared';
 import { ListRecipesQueryDto } from './dto/list-recipes.dto';
 import { difficultyRank, recipeTagList } from './recipe-tags';
 
@@ -258,6 +258,8 @@ export class RecipesService {
       tags: true,
       difficulty: true,
       prepTimeMinutes: true,
+      cookTimeMinutes: true,
+      totalTimeMinutes: true,
       ingredients: true,
     } satisfies Prisma.RecipeSelect;
 
@@ -312,7 +314,7 @@ export class RecipesService {
       if (query.difficulty?.length && !query.difficulty.includes(recipe.difficulty ?? '')) {
         return false;
       }
-      if (query.maxTime && (recipe.prepTimeMinutes ?? 0) > query.maxTime) return false;
+      if (query.maxTime && totalMinutes(recipe) > query.maxTime) return false;
       if ((query.minMatch ?? 0) > 0 && (matchPercent.get(recipe.id) ?? 0) < query.minMatch!) {
         return false;
       }
@@ -326,7 +328,7 @@ export class RecipesService {
           case 'match':
             return (matchPercent.get(b.recipe.id) ?? 0) - (matchPercent.get(a.recipe.id) ?? 0);
           case 'time':
-            return (a.recipe.prepTimeMinutes ?? 0) - (b.recipe.prepTimeMinutes ?? 0);
+            return totalMinutes(a.recipe) - totalMinutes(b.recipe);
           case 'difficulty':
             return difficultyRank(a.recipe.difficulty) - difficultyRank(b.recipe.difficulty);
           case 'name':
