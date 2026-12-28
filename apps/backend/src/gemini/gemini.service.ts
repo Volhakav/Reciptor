@@ -265,8 +265,19 @@ export class GeminiService {
                 ? [single as GeneratedRecipe]
                 : [];
           if (candidates.length > 0) {
-            for (const r of candidates) this.validateRecipe(r, dto);
-            return result;
+            // One broken recipe must not cost us the good ones.
+            let invalid: unknown;
+            const valid = candidates.filter((candidate) => {
+              try {
+                this.validateRecipe(candidate, dto);
+                return true;
+              } catch (error) {
+                invalid = error;
+                return false;
+              }
+            });
+            if (valid.length === 0) throw invalid;
+            return { recipes: valid };
           }
         }
       } catch (error) {
@@ -408,6 +419,10 @@ export class GeminiService {
         model: 'openai/gpt-oss-120b',
         messages: [{ role: 'user', content: this.buildPrompt(dto) }],
         response_format: { type: 'json_object' },
+        // The default limit cuts three recipes short (one or two came back);
+        // low reasoning effort leaves more of the budget for the answer.
+        max_completion_tokens: 6000,
+        reasoning_effort: 'low',
         temperature: 0.7,
       }),
       signal: AbortSignal.timeout(GROQ_TIMEOUT_MS),

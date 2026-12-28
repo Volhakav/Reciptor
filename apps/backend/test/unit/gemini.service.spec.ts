@@ -126,4 +126,20 @@ describe('GeminiService', () => {
       'under_15',
     ]);
   });
+
+  it('drops only the broken recipe, not the whole answer', async () => {
+    stubKeys();
+    const fetchMock = vi.fn(async (url: string) =>
+      String(url).includes('groq')
+        ? groqAnswer([{ ...recipe('No steps', 10), instructions: undefined }, recipe('Good', 10)])
+        : { ok: false },
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await (await createService()).generateRecipe(dto);
+
+    expect(result.map((r) => r.source)).toEqual(['groq', 'fallback', 'fallback']);
+    expect(result[0].title).toBe('Good');
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('groq'))).toHaveLength(1);
+  });
 });
