@@ -307,3 +307,17 @@ export const collectPantryNames = (pantryItems: PantryEntry[] | undefined | null
 
   return Array.from(names);
 };
+
+/**
+ * Preparation plus cooking time. Takes the larger of that sum and the stored
+ * total, so a recipe is never shown as quicker than any of its numbers say.
+ */
+export const totalMinutes = (recipe: {
+  prepTimeMinutes?: number | null;
+  cookTimeMinutes?: number | null;
+  totalTimeMinutes?: number | null;
+}): number =>
+  Math.max(
+    recipe.totalTimeMinutes ?? 0,
+    (recipe.prepTimeMinutes ?? 0) + (recipe.cookTimeMinutes ?? 0),
+  );
