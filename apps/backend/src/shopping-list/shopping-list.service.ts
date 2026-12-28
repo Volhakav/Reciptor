@@ -1,7 +1,31 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ShoppingListItem } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AddShoppingListItemDto, UpdateShoppingListItemDto } from './shopping-list.dto';
+
+// Units that can be added together, expressed in their base unit (g or ml).
+const UNIT_SCALES: Record<string, { base: string; factor: number }> = {
+  g: { base: 'g', factor: 1 },
+  kg: { base: 'g', factor: 1000 },
+  ml: { base: 'ml', factor: 1 },
+  l: { base: 'ml', factor: 1000 },
+};
+
+/** `amount` expressed in the `to` unit, or null when the units cannot be combined. */
+function convertAmount(amount: number, from: string | null, to: string | null): number | null {
+  const source = (from ?? '').trim().toLowerCase();
+  const target = (to ?? '').trim().toLowerCase();
+  if (source === target) return amount;
+
+  const a = UNIT_SCALES[source];
+  const b = UNIT_SCALES[target];
+  return a && b && a.base === b.base ? (amount * a.factor) / b.factor : null;
+}
 
 @Injectable()
 export class ShoppingListService {
@@ -152,42 +176,54 @@ export class ShoppingListService {
     if (!item) throw new NotFoundException('Shopping list item not found');
     if (item.list.userId !== userId) throw new NotFoundException('Forbidden');
 
-    // Znajdź lub stwórz produkt w bazie
-    let product = await this.prisma.product.findFirst({
-      where: { name: item.productName },
+    return this.prisma.$transaction(async (tx) => {
+      // Deleting first makes a double click fail here instead of adding twice.
+      const { count } = await tx.shoppingListItem.deleteMany({ where: { id: itemId } });
+      if (count === 0) throw new NotFoundException('Shopping list item not found');
+
+      const sameName = { equals: item.productName, mode: 'insensitive' as const };
+      // Prefer the product the user already has in the pantry ("milk" = "Milk").
+      const product =
+        (await tx.product.findFirst({
+          where: { name: sameName, pantryItems: { some: { userId } } },
+        })) ??
+        (await tx.product.findFirst({ where: { name: sameName } })) ??
+        (await tx.product.create({
+          data: {
+            name: item.productName,
+            category: null,
+            defaultUnit: item.unit || null,
+            aliases: [],
+            isCustom: true,
+          },
+        }));
+
+      const where = { userId_productId: { userId, productId: product.id } };
+      const stored = await tx.pantryItem.findUnique({ where });
+
+      if (!stored) {
+        return tx.pantryItem.create({
+          data: { userId, productId: product.id, amount: item.amount, unit: item.unit },
+          include: { product: true },
+        });
+      }
+
+      // An unknown quantity adds nothing; a known one replaces an unknown one.
+      let data = {};
+      if (item.amount !== null && stored.amount === null) {
+        data = { amount: item.amount, unit: item.unit };
+      } else if (item.amount !== null) {
+        const added = convertAmount(item.amount, item.unit, stored.unit);
+        if (added === null) {
+          // Throwing rolls the transaction back, so the item stays on the list.
+          throw new ConflictException(
+            `Cannot add ${item.unit || 'a unitless amount'} to ${stored.unit || 'a unitless amount'} of ${product.name} in the pantry. Change the unit and try again.`,
+          );
+        }
+        data = { amount: { increment: added } };
+      }
+
+      return tx.pantryItem.update({ where, data, include: { product: true } });
     });
-
-    if (!product) {
-      product = await this.prisma.product.create({
-        data: {
-          name: item.productName,
-          category: null,
-          defaultUnit: item.unit || null,
-          aliases: [],
-          isCustom: true,
-        },
-      });
-    }
-
-    // Dodaj lub zaktualizuj w spiżarni
-    const pantryItem = await this.prisma.pantryItem.upsert({
-      where: { userId_productId: { userId, productId: product.id } },
-      update: {
-        amount: item.amount ?? null,
-        unit: item.unit ?? null,
-      },
-      create: {
-        userId,
-        productId: product.id,
-        amount: item.amount ?? null,
-        unit: item.unit ?? null,
-      },
-      include: { product: true },
-    });
-
-    // Usuń z listy zakupów
-    await this.prisma.shoppingListItem.delete({ where: { id: itemId } });
-
-    return pantryItem;
   }
 }

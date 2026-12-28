@@ -176,6 +176,39 @@ describe('Products, pantry, preferences and shopping list', () => {
       expect(pantry[0]).toMatchObject({ amount: 1, unit: 'kg', product: { name: 'Flour' } });
     });
 
+    it('adds to the quantity already in the pantry, converting g/kg', async () => {
+      const { agent } = await registerUser(app);
+      const { body: product } = await agent.post('/products').send({ name: 'Flour' });
+      await agent.post('/pantry').send({ productId: product.id, amount: 500, unit: 'g' });
+      const item = (
+        await agent
+          .post('/shopping-list/items')
+          .send({ productName: 'flour', amount: 1, unit: 'kg' })
+      ).body;
+
+      expect((await agent.post(`/shopping-list/items/${item.id}/move-to-pantry`)).status).toBe(201);
+
+      const pantry = (await agent.get('/pantry')).body;
+      expect(pantry).toHaveLength(1);
+      expect(pantry[0]).toMatchObject({ amount: 1500, unit: 'g' });
+    });
+
+    it('changes nothing when the units cannot be added together', async () => {
+      const { agent } = await registerUser(app);
+      const { body: product } = await agent.post('/products').send({ name: 'Milk' });
+      await agent.post('/pantry').send({ productId: product.id, amount: 1, unit: 'l' });
+      const item = (
+        await agent
+          .post('/shopping-list/items')
+          .send({ productName: 'Milk', amount: 2, unit: 'pcs' })
+      ).body;
+
+      expect((await agent.post(`/shopping-list/items/${item.id}/move-to-pantry`)).status).toBe(409);
+
+      expect((await agent.get('/shopping-list')).body.items).toHaveLength(1);
+      expect((await agent.get('/pantry')).body[0]).toMatchObject({ amount: 1, unit: 'l' });
+    });
+
     it('removes a single item and clears the whole list', async () => {
       const { agent } = await registerUser(app);
       const a = (await agent.post('/shopping-list/items').send({ productName: 'A' })).body;
