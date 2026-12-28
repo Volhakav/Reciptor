@@ -1,7 +1,7 @@
 # Plan krótkich testów z użytkownikami
 
 **Cel:** sprawdzić, czy osoba, która widzi Reciptor pierwszy raz, potrafi wykonać główne zadania
-bez pomocy, oraz zmierzyć ogólną użyteczność ankietą SUS.
+bez pomocy.
 
 ## Uczestnicy
 
@@ -19,7 +19,7 @@ bez pomocy, oraz zmierzyć ogólną użyteczność ankietą SUS.
 
 1. Krótkie wprowadzenie (1 min): „Testujemy aplikację, nie Ciebie. Mów na głos, co myślisz. Nie podpowiadam".
 2. Zadania (10 min) - obserwator mierzy czas i notuje, gdzie uczestnik się zawahał lub pomylił.
-3. Ankieta SUS i pytania otwarte (4 min) - `sus-questionnaire.md`.
+3. Pytania otwarte (4 min): co było najłatwiejsze, co sprawiło trudność, czego brakowało.
 
 ## Zadania
 
@@ -38,16 +38,9 @@ bez pomocy, oraz zmierzyć ogólną użyteczność ankietą SUS.
 
 - Czy zadanie ukończono samodzielnie (tak / z podpowiedzią / nie) i ile to trwało.
 - Liczba błędów lub nieudanych kliknięć, cytaty uczestnika.
-- Odpowiedzi SUS w `responses.csv` oraz odpowiedzi na pytania otwarte.
+- Odpowiedzi na pytania otwarte.
 
 ## Opracowanie wyników
 
-```bash
-pnpm test:sus:score docs/usability/responses.csv
-```
-
-Skrypt podaje wynik SUS każdej osoby oraz średnią, medianę, odchylenie standardowe i interpretację.
-W pracy dyplomowej warto podać: liczbę uczestników, średni SUS z interpretacją, odsetek ukończonych zadań
+W pracy dyplomowej warto podać: liczbę uczestników, odsetek ukończonych zadań
 oraz 3–5 najważniejszych problemów wraz z wprowadzonymi poprawkami.
-
-> Uwaga: przy kilku osobach wynik SUS jest orientacyjny - nie przedstawiaj go jako istotnego statystycznie.

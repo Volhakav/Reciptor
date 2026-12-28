@@ -102,7 +102,7 @@ A fuller command reference lives in [`COMMANDS.md`](./COMMANDS.md).
 | Unit – frontend        | `apps/frontend/src/**/*.test.ts(x)` (servings, tags, components) | nothing                   |
 | Integration (API + AI) | `apps/backend/test/integration` (real app and database)          | PostgreSQL (`pnpm db:up`) |
 | End-to-end (browser)   | `apps/e2e` (Playwright, main user journey)                       | PostgreSQL + Chromium     |
-| Usability (SUS survey) | `docs/usability`                                                 | 5–8 volunteers            |
+| Usability (user tasks) | `docs/usability`                                                 | 5–8 volunteers            |
 
 ### Run the tests
 
@@ -111,7 +111,7 @@ pnpm install
 pnpm db:up                  # PostgreSQL in Docker - needed for integration and e2e
 pnpm test:e2e:install       # one time: downloads Chromium for Playwright
 
-pnpm test:unit              # fast (~5 s): shared + backend + frontend unit tests + SUS script
+pnpm test:unit              # fast (~5 s): shared + backend + frontend unit tests
 pnpm test:integration       # backend API against a real database, AI/photos mocked (~20 s)
 pnpm test:e2e               # browser test of the main scenario (~30 s, starts all servers itself)
 pnpm test                   # everything above, in order
@@ -135,9 +135,7 @@ What the suites do:
 - **End-to-end tests** start a fake AI server, the backend and the frontend, then drive Chromium
   through: register -> sign in -> generate -> save -> remove -> history -> sign out, plus access
   control, history/saved pagination (every page opens at the top) and the daily limit message.
-- **Usability** – see `docs/usability/test-plan.md` (tasks and protocol),
-  `docs/usability/sus-questionnaire.md` (the questionnaire) and score the answers with
-  `pnpm test:sus:score docs/usability/responses.csv`.
+- **Usability** – see `docs/usability/test-plan.md` (tasks and protocol).
 
 The integration suite uses the PostgreSQL schema `reciptor_test` and e2e uses `reciptor_e2e`
 inside the same database, so your development data (`public`) is never touched. To use another
