@@ -31,7 +31,7 @@ export const IngredientPicker: React.FC<IngredientPickerProps> = ({
         value={input}
         onChange={(e) => onInputChange(e.target.value)}
         placeholder="e.g. ripe tomatoes, basil…"
-        className="h-11 flex-1 rounded-xl border border-line-strong bg-white px-3.5 text-sm text-ink placeholder:text-muted/55 transition-all focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
+        className="h-11 min-w-0 flex-1 rounded-xl border border-line-strong bg-white px-3.5 text-sm text-ink placeholder:text-muted/55 transition-all focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
       />
       <Button type="submit" size="md" className="!px-4" aria-label="Add ingredient">
         <Plus className="h-4.5 w-4.5" />

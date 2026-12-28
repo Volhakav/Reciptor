@@ -10,6 +10,7 @@ import {
   Settings,
   Sparkles,
   KeyRound,
+  LayoutGrid,
   ShoppingCart,
   UserPlus,
 } from 'lucide-react';
@@ -18,7 +19,7 @@ import { cn } from '../lib/cn';
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    'flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-semibold transition-all duration-200',
+    'flex min-w-0 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-2xl px-1 py-2 text-[11px] font-semibold transition-all duration-200 xl:flex-row xl:gap-2 xl:rounded-full xl:px-3 xl:text-[13px]',
     isActive
       ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-100 shadow-xs'
       : 'text-muted hover:bg-canvas-2 hover:text-ink',
@@ -43,7 +44,7 @@ export const Header: React.FC = () => {
 
   return (
     <header className="sticky top-0 z-50 border-b border-line/80 bg-white/80 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-3 sm:h-[4.5rem] sm:px-6 lg:px-8">
+      <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-x-3 px-3 sm:min-h-[4.5rem] sm:px-6 lg:px-8">
         <Link to="/" className="shrink-0 transition-opacity hover:opacity-80">
           <LogoMark size="sm" className="sm:hidden" />
           <Logo size="md" className="hidden sm:flex" />
@@ -51,34 +52,35 @@ export const Header: React.FC = () => {
 
         {isAuthenticated ? (
           <>
-            <nav className="flex items-center gap-1 rounded-full bg-canvas p-1 ring-1 ring-line/70 sm:gap-1.5">
+            {/* Own full-width row below xl, inline with the logo from xl up. */}
+            <nav className="order-last mb-2 grid w-full grid-cols-7 gap-1 rounded-3xl bg-canvas p-1 ring-1 ring-line/70 xl:order-none xl:mb-0 xl:flex xl:w-auto xl:items-center xl:rounded-full">
               <NavLink to="/" end className={navLinkClass}>
                 <Sparkles className="h-4 w-4" />
-                <span className="hidden sm:inline">Generator</span>
+                <span className="sr-only sm:not-sr-only">Generator</span>
               </NavLink>
               <NavLink to="/favorites" className={navLinkClass}>
                 <Bookmark className="h-4 w-4" />
-                <span className="hidden sm:inline">Saved</span>
+                <span className="sr-only sm:not-sr-only">Saved</span>
               </NavLink>
               <NavLink to="/pantry" className={navLinkClass}>
                 <Package className="h-4 w-4" />
-                <span className="hidden sm:inline">Pantry</span>
+                <span className="sr-only sm:not-sr-only">Pantry</span>
               </NavLink>
               <NavLink to="/history" className={navLinkClass}>
                 <History className="h-4 w-4" />
-                <span className="hidden sm:inline">History</span>
+                <span className="sr-only sm:not-sr-only">History</span>
               </NavLink>
               <NavLink to="/preferences" className={navLinkClass}>
                 <Settings className="h-4 w-4" />
-                <span className="hidden sm:inline">Preferences</span>
+                <span className="sr-only sm:not-sr-only">Preferences</span>
               </NavLink>
               <NavLink to="/shopping-list" className={navLinkClass}>
                 <ShoppingCart className="h-4 w-4" />
-                <span className="hidden sm:inline">Shopping</span>
+                <span className="sr-only sm:not-sr-only">Shopping</span>
               </NavLink>
               <NavLink to="/categories" className={navLinkClass}>
-                <Package className="h-4 w-4" />
-                <span className="hidden sm:inline">Categories</span>
+                <LayoutGrid className="h-4 w-4" />
+                <span className="sr-only sm:not-sr-only">Categories</span>
               </NavLink>
             </nav>
 

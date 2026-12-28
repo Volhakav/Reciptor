@@ -56,7 +56,7 @@ export const GeneratorForm: React.FC<GeneratorFormProps> = ({
   onExcludeIngredientsChange,
   onGenerate,
 }) => (
-  <section className="rounded-3xl border border-line bg-surface p-5 shadow-soft sm:p-6 lg:sticky lg:top-[5.5rem]">
+  <section className="min-w-0 rounded-3xl border border-line bg-surface p-5 shadow-soft sm:p-6 lg:sticky lg:top-[9rem] xl:top-[5.5rem]">
     <div className="mb-5 flex items-center gap-2.5">
       <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-50 text-brand-600">
         <ChefHat className="h-4.5 w-4.5" />

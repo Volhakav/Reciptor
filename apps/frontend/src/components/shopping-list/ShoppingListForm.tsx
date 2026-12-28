@@ -32,20 +32,20 @@ export const ShoppingListForm: React.FC<ShoppingListFormProps> = ({ adding, onAd
   };
 
   return (
-    <form onSubmit={handleSubmit} className="mt-6 flex gap-2">
+    <form onSubmit={handleSubmit} className="mt-6 flex flex-wrap gap-2 sm:flex-nowrap">
       <input
         type="text"
         value={newItem}
         onChange={(e) => setNewItem(e.target.value)}
         placeholder="Product name…"
-        className="h-11 flex-1 rounded-xl border border-line-strong bg-white pl-3.5 pr-8 text-sm text-ink placeholder:text-muted/55 focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
+        className="h-11 min-w-0 basis-full rounded-xl sm:flex-1 sm:basis-0 border border-line-strong bg-white pl-3.5 pr-8 text-sm text-ink placeholder:text-muted/55 focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
       />
       <input
         type="number"
         value={newAmount}
         onChange={(e) => setNewAmount(e.target.value)}
         placeholder="Quantity"
-        className="h-11 w-20 rounded-xl border border-line-strong bg-white px-3 text-sm text-ink focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
+        className="h-11 w-20 min-w-0 flex-1 rounded-xl sm:flex-none border border-line-strong bg-white px-3 text-sm text-ink focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
       />
       <select
         value={newUnit}
