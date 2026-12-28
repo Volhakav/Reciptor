@@ -1,0 +1,83 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const recipe = (title: string, prepTimeMinutes: number) => ({
+  title,
+  prepTimeMinutes,
+  calories: 400,
+  ingredients: [{ name: 'egg', amount: 2, unit: 'pcs' }],
+  instructions: [
+    { step: 1, title: 'Prepare', text: 'Beat the egg.' },
+    { step: 2, title: 'Cook', text: 'Fry it.' },
+  ],
+});
+
+const dto = { ingredients: ['egg'], dietType: 'balanced', maxTimeMinutes: 30 };
+
+// The module reads the environment when it is imported.
+async function createService() {
+  vi.resetModules();
+  const { GeminiService } = await import('../../src/gemini/gemini.service');
+  return new GeminiService();
+}
+
+const groqAnswer = (recipes: unknown[]) => ({
+  ok: true,
+  json: async () => ({ choices: [{ message: { content: JSON.stringify({ recipes }) } }] }),
+});
+
+describe('GeminiService', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const stubKeys = () => {
+    vi.stubEnv('GROQ_API_KEY', 'test-key');
+    vi.stubEnv('GEMINI_API_KEY', '');
+    vi.stubEnv('PEXELS_API_KEY', '');
+    vi.stubEnv('UNSPLASH_API_KEY', '');
+  };
+
+  it('drops a recipe over the time limit instead of changing its time', async () => {
+    stubKeys();
+    const prompts: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: { body: string }) => {
+        if (!String(url).includes('groq')) return { ok: false };
+        prompts.push(JSON.parse(init!.body).messages[0].content);
+        return groqAnswer([recipe('Quick eggs', 10), recipe('Slow eggs', 90)]);
+      }),
+    );
+
+    const result = await (await createService()).generateRecipe(dto);
+
+    expect(result.map((r) => r.title)).not.toContain('Slow eggs');
+    expect(result.map((r) => r.source)).toEqual(['groq', 'fallback', 'fallback']);
+    expect(prompts[0]).toContain('nutritionist.\nGenerate');
+    expect(prompts[0]).not.toContain('\\n');
+  });
+
+  it('gives up on a hanging provider after the time limit, without retrying', async () => {
+    stubKeys();
+    vi.stubEnv('GROQ_TIMEOUT_MS', '50');
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let calls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: { signal?: AbortSignal }) => {
+        if (!String(url).includes('groq')) return Promise.resolve({ ok: false });
+        calls += 1;
+        return new Promise((_, reject) => {
+          init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason));
+        });
+      }),
+    );
+
+    const result = await (await createService()).generateRecipe(dto);
+
+    expect(calls).toBe(1);
+    expect(result.every((r) => r.source === 'fallback')).toBe(true);
+  });
+});

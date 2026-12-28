@@ -20,6 +20,11 @@ import {
 const GROQ_CHAT_URL = process.env.GROQ_API_URL ?? 'https://api.groq.com/openai/v1/chat/completions';
 const MEALDB_BASE_URL = process.env.MEALDB_API_URL ?? 'https://www.themealdb.com/api/json/v1/1';
 
+// A hanging provider must not hang the request. Gemini needs far longer than
+// Groq (around 45 s for three recipes), so the limits differ.
+const GROQ_TIMEOUT_MS = Number(process.env.GROQ_TIMEOUT_MS) || 30_000;
+const GEMINI_TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS) || 90_000;
+
 interface GroqChoice {
   message?: { content?: string };
 }
@@ -166,9 +171,6 @@ export class GeminiService {
       throw new Error('Invalid calories');
     if (typeof recipe.prepTimeMinutes !== 'number' || recipe.prepTimeMinutes <= 0)
       throw new Error('Invalid prepTimeMinutes');
-    if (dto.maxTimeMinutes && recipe.prepTimeMinutes > dto.maxTimeMinutes) {
-      recipe.prepTimeMinutes = dto.maxTimeMinutes;
-    }
     if (!Array.isArray(recipe.unusedIngredients)) recipe.unusedIngredients = [];
     if (!recipe.tags || typeof recipe.tags !== 'object' || Array.isArray(recipe.tags)) {
       recipe.tags = {
@@ -272,6 +274,8 @@ export class GeminiService {
           `[GeminiService] ${label} attempt ${attempt + 1}/${MAX_RETRIES} failed:`,
           message,
         );
+        // Retrying a timed-out provider would multiply the wait; move on instead.
+        if (error instanceof Error && /abort|timeout/i.test(`${error.name} ${message}`)) break;
         if (isRateLimit && attempt < MAX_RETRIES - 1) {
           // Wait longer for rate limit reset.
           await new Promise((resolve) => setTimeout(resolve, 5000));
@@ -378,13 +382,13 @@ export class GeminiService {
     );
     lines.push(
       '- difficulty: easy (≤30 min, ≤5 ingredients), medium (30-60 min), hard (>60 min or advanced techniques).',
-      '- totalTimeMinutes: suma czasu przygotowania i gotowania (maksymalnie 480).',
-      '- cookTimeMinutes: sam czas gotowania/pieczenia (bez przygotowania).',
-      '- servings: liczba porcji.',
+      '- totalTimeMinutes: preparation time plus cooking time (maximum 480).',
+      '- cookTimeMinutes: cooking/baking time only (without preparation).',
+      '- servings: number of portions.',
     );
     lines.push('- Keep prepTimeMinutes <= ' + (dto.maxTimeMinutes || 120) + '.');
 
-    return lines.join('\\n');
+    return lines.join('\n');
   }
 
   private async generateWithGroq(dto: GenerateRecipeDto, apiKey: string): Promise<AiRecipePayload> {
@@ -400,6 +404,7 @@ export class GeminiService {
         response_format: { type: 'json_object' },
         temperature: 0.7,
       }),
+      signal: AbortSignal.timeout(GROQ_TIMEOUT_MS),
     });
 
     if (!response.ok) {
@@ -418,6 +423,7 @@ export class GeminiService {
       contents: this.buildPrompt(dto),
       config: {
         responseMimeType: 'application/json',
+        abortSignal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
       },
     });
 
@@ -684,9 +690,8 @@ export class GeminiService {
       const recipe = this.applyExclusions(raw, excluded);
       if (!recipe) continue;
 
-      if (dto.maxTimeMinutes && recipe.prepTimeMinutes > dto.maxTimeMinutes) {
-        recipe.prepTimeMinutes = dto.maxTimeMinutes;
-      }
+      // Over the time limit: drop it. Rewriting the number would not make the dish faster.
+      if (dto.maxTimeMinutes && recipe.prepTimeMinutes > dto.maxTimeMinutes) continue;
 
       const key = normalizeIngredientName(String(recipe.title ?? ''));
       if (!key || seen.has(key)) continue;
