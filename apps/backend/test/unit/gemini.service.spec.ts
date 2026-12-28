@@ -80,4 +80,50 @@ describe('GeminiService', () => {
     expect(calls).toBe(1);
     expect(result.every((r) => r.source === 'fallback')).toBe(true);
   });
+
+  it('asks Gemini when every Groq recipe is rejected', async () => {
+    stubKeys();
+    vi.stubEnv('GEMINI_API_KEY', 'test-key');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        String(url).includes('groq') ? groqAnswer([recipe('Slow eggs', 90)]) : { ok: false },
+      ),
+    );
+    const service = await createService();
+    const gemini = vi
+      .spyOn(
+        service as unknown as { generateWithGemini: () => Promise<unknown> },
+        'generateWithGemini',
+      )
+      .mockResolvedValue({ recipes: [recipe('Quick eggs', 10)] });
+
+    const result = await service.generateRecipe(dto);
+
+    expect(gemini).toHaveBeenCalledTimes(1);
+    expect(result.map((r) => r.source)).toEqual(['gemini', 'fallback', 'fallback']);
+  });
+
+  it('sets the time tag from the total time, whatever the model says', async () => {
+    stubKeys();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        String(url).includes('groq')
+          ? groqAnswer([
+              { ...recipe('Roast', 15), cookTimeMinutes: 90, tags: { time: 'under_15' } },
+              recipe('Toast', 10),
+            ])
+          : { ok: false },
+      ),
+    );
+
+    const service = await createService();
+    const result = await service.generateRecipe({ ...dto, maxTimeMinutes: undefined });
+
+    expect(result.slice(0, 2).map((r) => (r.tags as { time: string }).time)).toEqual([
+      'over_60',
+      'under_15',
+    ]);
+  });
 });

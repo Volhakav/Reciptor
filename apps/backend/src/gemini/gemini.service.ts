@@ -60,6 +60,9 @@ interface MealDbResponse {
   meals?: MealDbMeal[] | null;
 }
 
+const timeTagFor = (minutes: number): string =>
+  minutes <= 15 ? 'under_15' : minutes <= 30 ? 'under_30' : minutes <= 60 ? 'under_60' : 'over_60';
+
 @Injectable()
 export class GeminiService {
   private ai?: GoogleGenAI;
@@ -98,7 +101,10 @@ export class GeminiService {
         effectiveDto,
       );
       if (result) {
-        recipes = this.normalizeRecipes(result).map((recipe) => ({ ...recipe, source: 'groq' }));
+        recipes = this.sanitizeRecipes(
+          this.normalizeRecipes(result).map((recipe) => ({ ...recipe, source: 'groq' })),
+          dto,
+        );
       }
     }
 
@@ -112,18 +118,15 @@ export class GeminiService {
           effectiveDto,
         );
         if (result) {
-          recipes = this.normalizeRecipes(result).map((recipe) => ({
-            ...recipe,
-            source: 'gemini',
-          }));
+          recipes = this.sanitizeRecipes(
+            this.normalizeRecipes(result).map((recipe) => ({ ...recipe, source: 'gemini' })),
+            dto,
+          );
         }
       }
     }
 
-    // 3. Enforce exclusions, drop invalid/duplicate recipes.
-    recipes = this.sanitizeRecipes(recipes, dto);
-
-    // 4. Always deliver 3 distinct recipes - top up with the offline generator.
+    // 3. Always deliver 3 distinct recipes - top up with the offline generator.
     const fallbacks = this.buildFallbackRecipes(effectiveDto, dto.excludeIngredients ?? []);
     let fallbackIndex = 0;
     while (recipes.length < 3 && fallbackIndex < fallbacks.length) {
@@ -184,7 +187,6 @@ export class GeminiService {
       };
     }
     if (!Array.isArray(recipe.tags.diet)) recipe.tags.diet = [];
-    if (!recipe.tags.time) recipe.tags.time = 'under_30';
     if (!recipe.tags.difficulty) recipe.tags.difficulty = recipe.difficulty || 'easy';
     if (!recipe.tags.cuisine) recipe.tags.cuisine = recipe.cuisine || 'other';
     if (!recipe.tags.occasion) recipe.tags.occasion = 'everyday';
@@ -236,6 +238,8 @@ export class GeminiService {
       (typeof recipe.totalTimeMinutes !== 'number' || recipe.totalTimeMinutes < 0)
     )
       recipe.totalTimeMinutes = null;
+    // Computed here because the model can omit the tag or get it wrong.
+    recipe.tags.time = timeTagFor(totalMinutes(recipe));
     if (!recipe.servings) recipe.servings = dto.servings || 1;
     if (!recipe.description) recipe.description = '';
   }
@@ -542,15 +546,6 @@ export class GeminiService {
       const prepTimeMinutes = Math.max(1, Math.min(style.prep, maxMinutes - cookTimeMinutes));
       const totalTimeMinutes = prepTimeMinutes + cookTimeMinutes;
 
-      const timeTag =
-        totalTimeMinutes <= 15
-          ? 'under_15'
-          : totalTimeMinutes <= 30
-            ? 'under_30'
-            : totalTimeMinutes <= 60
-              ? 'under_60'
-              : 'over_60';
-
       const calories =
         dietType === 'weight_loss'
           ? 330 + index * 40
@@ -594,7 +589,7 @@ export class GeminiService {
         })),
         tags: {
           diet: [],
-          time: timeTag,
+          time: timeTagFor(totalTimeMinutes),
           difficulty: style.difficulty,
           cuisine: style.cuisine,
           occasion: style.occasion,
