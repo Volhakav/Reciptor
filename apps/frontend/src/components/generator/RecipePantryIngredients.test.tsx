@@ -19,6 +19,6 @@ describe('RecipePantryIngredients', () => {
     expect(rows[0]).not.toContain('buy');
     expect(rows[1]).not.toContain('buy');
     expect(rows[2]).toContain('buy');
-    expect(screen.getByText('2/3 (67%)')).toBeInTheDocument();
+    expect(screen.getByText('1/3 (33%)')).toBeInTheDocument();
   });
 });

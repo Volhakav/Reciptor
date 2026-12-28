@@ -13,7 +13,8 @@ export const RecipePantryIngredients: React.FC<RecipePantryIngredientsProps> = (
   pantryNames,
 }) => {
   const owned = typedNames(ingredients);
-  const match = computeMatch(ingredients, pantryNames, owned);
+  // Pantry only, so the percentage is the same as in history and favorites.
+  const match = computeMatch(ingredients, pantryNames);
 
   return (
     <div>

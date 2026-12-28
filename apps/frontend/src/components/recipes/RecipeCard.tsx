@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowRight, ChefHat, Trash2 } from 'lucide-react';
 import { cn } from '../../lib/cn';
-import type { MatchResult } from '../../lib/matchScore';
+import { totalMinutes, type MatchResult } from '../../lib/matchScore';
 import { recipeTagList, type RecipeCardData } from '../../lib/recipeTypes';
 import {
   categoryLabel,
@@ -145,7 +145,7 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
 
         <div className="mt-auto flex items-center justify-between pt-4 text-[12px]">
           <span className="flex items-center gap-2">
-            <span className="font-semibold text-muted">{recipe.prepTimeMinutes} min</span>
+            <span className="font-semibold text-muted">{totalMinutes(recipe)} min</span>
             {recipe.difficulty && (
               <span className="rounded-full bg-canvas px-2 py-0.5 text-[10px] font-bold text-ink ring-1 ring-line">
                 {difficultyStars(recipe.difficulty)} {difficultyLabel(recipe.difficulty)}
