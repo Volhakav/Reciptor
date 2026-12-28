@@ -374,7 +374,7 @@ export class GeminiService {
       '- category MUST be one of: breakfast, lunch, dinner, appetizer, soup, salad, main_meat, main_fish, main_vegan, pasta, side, sauce, bread, dessert, drink, kids, preserves, snack.',
       '- cuisine MUST be one of: polish, italian, asian, mexican, french, indian, mediterranean, american, other.',
       '- tags MUST use only the listed enum values for each dimension (diet, time, difficulty, cuisine, occasion, season).',
-      '- tags.time: choose based on prepTimeMinutes (under_15 if ≤15, under_30 if ≤30, under_60 if ≤60, over_60 if >60).',
+      '- tags.time: choose based on totalTimeMinutes (under_15 if ≤15, under_30 if ≤30, under_60 if ≤60, over_60 if >60).',
       '- tags.difficulty must match the difficulty field.',
       '- tags.cuisine must match the cuisine field.',
       '- tags.diet: list applicable diets (vegetarian, vegan, gluten_free, lactose_free) or empty array.',
