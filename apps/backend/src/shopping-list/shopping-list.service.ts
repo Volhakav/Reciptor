@@ -177,8 +177,18 @@ export class ShoppingListService {
     if (item.list.userId !== userId) throw new NotFoundException('Forbidden');
 
     return this.prisma.$transaction(async (tx) => {
+      // getList shows rows with the same name and unit as one, so move all of them.
+      const rows = await tx.shoppingListItem.findMany({
+        where: { listId: item.listId, productName: item.productName },
+      });
+      const merged = rows.filter((row) => (row.unit || '') === (item.unit || ''));
+      const amounts = merged.flatMap((row) => (row.amount === null ? [] : [row.amount]));
+      const total = amounts.length > 0 ? amounts.reduce((sum, value) => sum + value, 0) : null;
+
       // Deleting first makes a double click fail here instead of adding twice.
-      const { count } = await tx.shoppingListItem.deleteMany({ where: { id: itemId } });
+      const { count } = await tx.shoppingListItem.deleteMany({
+        where: { id: { in: merged.map((row) => row.id) } },
+      });
       if (count === 0) throw new NotFoundException('Shopping list item not found');
 
       const sameName = { equals: item.productName, mode: 'insensitive' as const };
@@ -203,17 +213,17 @@ export class ShoppingListService {
 
       if (!stored) {
         return tx.pantryItem.create({
-          data: { userId, productId: product.id, amount: item.amount, unit: item.unit },
+          data: { userId, productId: product.id, amount: total, unit: item.unit },
           include: { product: true },
         });
       }
 
       // An unknown quantity adds nothing; a known one replaces an unknown one.
       let data = {};
-      if (item.amount !== null && stored.amount === null) {
-        data = { amount: item.amount, unit: item.unit };
-      } else if (item.amount !== null) {
-        const added = convertAmount(item.amount, item.unit, stored.unit);
+      if (total !== null && stored.amount === null) {
+        data = { amount: total, unit: item.unit };
+      } else if (total !== null) {
+        const added = convertAmount(total, item.unit, stored.unit);
         if (added === null) {
           // Throwing rolls the transaction back, so the item stays on the list.
           throw new ConflictException(

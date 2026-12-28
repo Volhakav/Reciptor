@@ -176,6 +176,23 @@ describe('Products, pantry, preferences and shopping list', () => {
       expect(pantry[0]).toMatchObject({ amount: 1, unit: 'kg', product: { name: 'Flour' } });
     });
 
+    it('moves every row that the list shows as one', async () => {
+      const { agent } = await registerUser(app);
+      const milk = { productName: 'Milk', amount: 1, unit: 'l' };
+      const first = (await agent.post('/shopping-list/items').send(milk)).body;
+      // A bought row is not merged on add, so this creates a second one.
+      await agent.patch(`/shopping-list/items/${first.id}/toggle`);
+      await agent.post('/shopping-list/items').send(milk);
+      const shown = (await agent.get('/shopping-list')).body.items;
+      expect(shown).toHaveLength(1);
+      expect(shown[0].amount).toBe(2);
+
+      await agent.post(`/shopping-list/items/${shown[0].id}/move-to-pantry`);
+
+      expect((await agent.get('/shopping-list')).body.items).toEqual([]);
+      expect((await agent.get('/pantry')).body[0]).toMatchObject({ amount: 2, unit: 'l' });
+    });
+
     it('adds to the quantity already in the pantry, converting g/kg', async () => {
       const { agent } = await registerUser(app);
       const { body: product } = await agent.post('/products').send({ name: 'Flour' });
