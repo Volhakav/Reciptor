@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { api } from '../api/client';
 import { getErrorMessage } from '../lib/errors';
-import { collectPantryNames, isInPantry } from '../lib/matchScore';
+import { collectPantryNames, isInPantry, typedNames } from '../lib/matchScore';
 import type { RecipeDetailData } from '../lib/recipeTypes';
 import { Button } from '../components/ui/Button';
 import { RecipeDetailError } from '../components/recipe-detail/RecipeDetailError';
@@ -58,7 +58,8 @@ export const RecipeDetailPage: React.FC = () => {
     };
   }, [id]);
 
-  const isMissing = (ingredientName: string) => !isInPantry(ingredientName, pantryNames);
+  const isMissing = (ingredientName: string) =>
+    !isInPantry(ingredientName, pantryNames, typedNames(recipe?.ingredients ?? []));
   const baseServings = recipe?.servings || 1;
   const scaledAmount = (amount: number) => scaleAmount(amount, servings, baseServings);
   const totalTime =

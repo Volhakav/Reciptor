@@ -1,6 +1,6 @@
 import React from 'react';
 import { Salad } from 'lucide-react';
-import { computeMatch, isInPantry } from '@reciptor/shared';
+import { computeMatch, isInPantry, typedNames } from '../../lib/matchScore';
 import type { RecipeIngredient } from '../../lib/recipeTypes';
 
 interface RecipePantryIngredientsProps {
@@ -12,7 +12,8 @@ export const RecipePantryIngredients: React.FC<RecipePantryIngredientsProps> = (
   ingredients,
   pantryNames,
 }) => {
-  const match = computeMatch(ingredients, pantryNames);
+  const owned = typedNames(ingredients);
+  const match = computeMatch(ingredients, pantryNames, owned);
 
   return (
     <div>
@@ -57,7 +58,7 @@ export const RecipePantryIngredients: React.FC<RecipePantryIngredientsProps> = (
 
       <ul className="divide-y divide-line rounded-2xl border border-line bg-canvas/60 px-4">
         {ingredients.map((ingredient, index) => {
-          const missing = !isInPantry(ingredient.name, pantryNames);
+          const missing = !isInPantry(ingredient.name, pantryNames, owned);
           return (
             <li key={index} className="flex items-center justify-between gap-3 py-2.5 text-[13px]">
               <span className="flex items-center gap-2 font-medium text-ink">

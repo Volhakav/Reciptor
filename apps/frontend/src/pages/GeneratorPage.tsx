@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { getErrorMessage } from '../lib/errors';
-import { collectPantryNames, isInPantry } from '../lib/matchScore';
+import { collectPantryNames, isInPantry, typedNames } from '../lib/matchScore';
 import { GeneratorEmptyState } from '../components/generator/GeneratorEmptyState';
 import { GeneratorForm } from '../components/generator/GeneratorForm';
 import { GeneratorHero } from '../components/generator/GeneratorHero';
@@ -152,7 +152,8 @@ export const GeneratorPage: React.FC = () => {
     }
   };
 
-  const isMissing = (ingredient: { name: string }) => !isInPantry(ingredient.name, pantryNames);
+  const isMissing = (ingredient: { name: string }) =>
+    !isInPantry(ingredient.name, pantryNames, typedNames(recipe?.ingredients ?? []));
 
   const showAddNotice = (tone: AddNotice['tone'], text: string) => {
     setAddNotice({ tone, text });

@@ -36,7 +36,7 @@ export const ShoppingListModal: React.FC<ShoppingListModalProps> = ({
           <div>
             <h3 className="font-display text-xl text-ink">Shopping list</h3>
             <p className="text-[12px] text-muted">
-              {toBuyCount} to buy · {pantryCount} in pantry
+              {toBuyCount} to buy · {pantryCount} you have
             </p>
           </div>
           <button
@@ -87,7 +87,7 @@ export const ShoppingListModal: React.FC<ShoppingListModalProps> = ({
 
           <div>
             <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-leaf-600">
-              In pantry
+              You have
             </p>
             {pantryCount === 0 ? (
               <p className="rounded-xl bg-canvas p-3 text-[12px] text-muted">
