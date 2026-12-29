@@ -251,6 +251,7 @@ export class GeminiService {
   ): Promise<AiRecipePayload | null> {
     const MAX_RETRIES = 3;
     const DELAYS = [1000, 2000, 4000];
+    const startedAt = Date.now();
     for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
       try {
         const result = await fn();
@@ -292,6 +293,8 @@ export class GeminiService {
         );
         // Retrying a timed-out provider would multiply the wait; move on instead.
         if (error instanceof Error && /abort|timeout/i.test(`${error.name} ${message}`)) break;
+        // The same goes for a provider that fails only after a long wait.
+        if (Date.now() - startedAt > 30_000) break;
         if (isRateLimit && attempt < MAX_RETRIES - 1) {
           // Wait longer for rate limit reset.
           await new Promise((resolve) => setTimeout(resolve, 5000));
@@ -616,6 +619,12 @@ export class GeminiService {
   }
 
   private fallbackAmount(name: string, index: number): number {
+    const unit = this.fallbackUnit(name);
+    // Pieces, spoons and millilitres need their own scale, or a bowl gets 136 tomatoes.
+    if (unit === 'pcs') return 1 + (Math.abs(this.hash(name)) % 3);
+    if (unit === 'tsp') return 1;
+    if (unit === 'ml') return /oil|vinegar|sauce|juice/i.test(name) ? 15 : 100;
+    if (/garlic|ginger/i.test(name)) return 10;
     const base = [120, 80, 60, 100, 150][index % 5];
     return base + (Math.abs(this.hash(name)) % 40);
   }
@@ -623,7 +632,8 @@ export class GeminiService {
   private fallbackUnit(name: string): string {
     const normalized = normalizeIngredientName(name);
     if (/black pepper|white pepper|cayenne|chilli|chili/.test(normalized)) return 'tsp';
-    if (/salt|paprika|cumin|oregano|basil|thyme|cinnamon|sugar/.test(normalized)) return 'tsp';
+    if (/salt|paprika|cumin|oregano|basil|thyme|dill|parsley|cinnamon|sugar/.test(normalized))
+      return 'tsp';
     if (/oil|milk|water|stock|juice|cream|sauce|vinegar/.test(normalized)) return 'ml';
     if (
       /bell pepper|egg|onion|tomato|potato|carrot|avocado|cucumber|zucchini|lemon|lime|apple|banana/.test(

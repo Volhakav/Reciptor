@@ -142,4 +142,48 @@ describe('GeminiService', () => {
     expect(result[0].title).toBe('Good');
     expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('groq'))).toHaveLength(1);
   });
+
+  it('uses realistic amounts in offline recipes', async () => {
+    stubKeys();
+    vi.stubEnv('GROQ_API_KEY', '');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: false })),
+    );
+
+    const [result] = await (
+      await createService()
+    ).generateRecipe({ ...dto, ingredients: ['tomatoes', 'basil', 'olive oil', 'cheese'] });
+    const [tomatoes, basil, oil, cheese] = result.ingredients;
+
+    expect(tomatoes.unit).toBe('pcs');
+    expect(tomatoes.amount).toBeLessThanOrEqual(3);
+    expect(basil).toMatchObject({ amount: 1, unit: 'tsp' });
+    expect(oil).toMatchObject({ amount: 15, unit: 'ml' });
+    expect(cheese.unit).toBe('g');
+    expect(cheese.amount).toBeGreaterThanOrEqual(80);
+  });
+
+  it('does not retry a provider that fails after a long wait', async () => {
+    stubKeys();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const realNow = Date.now;
+    let waited = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + waited);
+    let calls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (!String(url).includes('groq')) return { ok: false };
+        calls += 1;
+        waited += 40_000;
+        return { ok: false, status: 503, text: async () => 'overloaded' };
+      }),
+    );
+
+    const result = await (await createService()).generateRecipe(dto);
+
+    expect(calls).toBe(1);
+    expect(result.every((r) => r.source === 'fallback')).toBe(true);
+  });
 });
