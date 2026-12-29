@@ -1,0 +1,6 @@
+﻿"no";"type";"ingredients";"criteria";"exclusions";"time_s";"status";"sources";"model_recipes";"local_recipes";"to_buy_in_each";"no_shopping_needed";"over_time_limit";"suspicious_word";"instructions_match_ingredients (fill in by hand: how many of 3)";"notes"
+"1";"A";"eggs, potatoes, onion, cheese, milk";"dietType=balanced";"";"25,9";"201";"gemini, gemini, gemini";"3";"0";"0, 1, 2";"1";"";"";"";""
+"2";"A";"pasta, tomatoes, garlic, basil, mozzarella, olive oil";"dietType=vegetarian, maxTimeMinutes=40";"";"46,4";"201";"gemini, gemini, gemini";"3";"0";"0, 0, 0";"3";"0";"";"";""
+"3";"B";"chicken breast";"dietType=weight_gain";"";"5,4";"201";"fallback, fallback, fallback";"0";"3";"0, 0, 0";"3";"";"";"";""
+"4";"C";"chicken breast, rice, broccoli, garlic";"dietType=balanced, cuisine=asian";"nuts";"14,5";"201";"fallback, fallback, fallback";"0";"3";"0, 0, 0";"3";"";"none";"";""
+"5";"C";"potatoes, lemon, dill, garlic";"dietType=balanced";"fish";"8,9";"201";"fallback, fallback, fallback";"0";"3";"0, 0, 0";"3";"";"none";"";""

@@ -1,0 +1,4 @@
+﻿"no";"type";"ingredients";"criteria";"exclusions";"time_s";"status";"sources";"model_recipes";"local_recipes";"to_buy_in_each";"no_shopping_needed";"over_time_limit";"suspicious_word";"instructions_match_ingredients (fill in by hand: how many of 3)";"notes"
+"1";"B";"chicken breast";"dietType=weight_gain";"";"240,8";"201";"fallback, fallback, fallback";"0";"3";"0, 0, 0";"3";"";"";"";""
+"2";"C";"chicken breast, rice, broccoli, garlic";"dietType=balanced, cuisine=asian";"nuts";"43,2";"201";"gemini, gemini, gemini";"3";"0";"3, 2, 2";"0";"";"none";"";""
+"3";"C";"potatoes, lemon, dill, garlic";"dietType=balanced";"fish";"87,1";"201";"gemini, gemini, gemini";"3";"0";"2, 3, 1";"0";"";"none";"";""
